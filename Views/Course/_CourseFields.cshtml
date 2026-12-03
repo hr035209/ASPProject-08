@@ -1,0 +1,72 @@
+﻿@model ASPProject.Models.Course
+@using ASPProject.Models
+
+<div class="mb-3">
+    <label asp-for="CategoryId" class="form-label">Category</label>
+    <select asp-for="CategoryId" asp-items="@((SelectList)ViewBag.Categories)" class="form-select"></select>
+    <span asp-validation-for="CategoryId" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Title" class="form-label">Title</label>
+    <input asp-for="Title" class="form-control" maxlength="150" />
+    <span asp-validation-for="Title" class="text-danger"></span>
+</div>
+
+<div class="row">
+    <div class="col-sm-6 mb-3">
+        <label asp-for="Duration" class="form-label">Duration</label>
+        <input asp-for="Duration" class="form-control" maxlength="50" placeholder="6 months" />
+        <span asp-validation-for="Duration" class="text-danger"></span>
+    </div>
+    <div class="col-sm-6 mb-3">
+        <label asp-for="Fee" class="form-label">Fee</label>
+        <input asp-for="Fee" class="form-control" type="number" step="0.01" min="0" />
+        <span asp-validation-for="Fee" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-sm-6 mb-3">
+        <label asp-for="StartDate" class="form-label">Start date</label>
+        <input asp-for="StartDate" class="form-control" />
+        <span asp-validation-for="StartDate" class="text-danger"></span>
+    </div>
+    <div class="col-sm-6 mb-3">
+        <label asp-for="EndDate" class="form-label">End date</label>
+        <input asp-for="EndDate" class="form-control" />
+        <span asp-validation-for="EndDate" class="text-danger"></span>
+    </div>
+</div>
+<div class="form-text mb-3">The dates decide the Present, Past and Future tabs. A course without dates counts as Present.</div>
+
+<div class="row">
+    <div class="col-sm-6 mb-3">
+        <label asp-for="Status" class="form-label">Status</label>
+        <select asp-for="Status" class="form-select">
+            @foreach (var s in CourseOptions.Statuses)
+            {
+                <option value="@s" selected="@(Model.Status == s)">@CourseOptions.StatusHint(s)</option>
+            }
+        </select>
+        <div class="form-text">Inactive and Draft courses are hidden from viewers.</div>
+        <span asp-validation-for="Status" class="text-danger"></span>
+    </div>
+    <div class="col-sm-6 mb-3">
+        <label asp-for="Level" class="form-label">Level</label>
+        <select asp-for="Level" asp-items="@(new SelectList(CourseOptions.Levels, Model.Level))" class="form-select"></select>
+        <span asp-validation-for="Level" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Description" class="form-label">Description</label>
+    <textarea asp-for="Description" class="form-control" rows="4" maxlength="2000"></textarea>
+    <span asp-validation-for="Description" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Syllabus" class="form-label">Syllabus</label>
+    <textarea asp-for="Syllabus" class="form-control" rows="6" maxlength="4000"></textarea>
+    <span asp-validation-for="Syllabus" class="text-danger"></span>
+</div>

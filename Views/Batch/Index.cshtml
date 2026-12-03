@@ -1,0 +1,88 @@
+﻿@using ASPProject.Models
+@model List<BatchRow>
+@{
+    ViewData["Title"] = "Batches";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+    @if (TempData["Error"] is string err)
+    {
+        <div class="alert alert-danger">@err</div>
+    }
+
+    <div class="cp-muted mb-3"><a asp-controller="Student" asp-action="Index">Students</a> / Batches</div>
+
+    <section class="pcard">
+        <div class="ph">
+            <span>Batches</span>
+            <a asp-action="Create" class="btn btn-light btn-sm">Add batch</a>
+        </div>
+        <div class="pb">
+            @if (!Model.Any())
+            {
+                <p class="cp-muted mb-0">No batch yet. Add a batch, then give it to your students.</p>
+            }
+            else
+            {
+                <div class="tscroll">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Batch</th>
+                                <th>Course</th>
+                                <th>Shift</th>
+                                <th>Start date</th>
+                                <th>Students</th>
+                                <th>Status</th>
+                                <th><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model)
+                            {
+                                <tr>
+                                    <td>@r.Batch.Name</td>
+                                    <td>
+                                        @(string.IsNullOrEmpty(r.CourseTitle) ? "-" : r.CourseTitle)
+                                        @if (!string.IsNullOrEmpty(r.CategoryName))
+                                        {
+                                            <span class="chip">@r.CategoryName</span>
+                                        }
+                                    </td>
+                                    <td>@r.Batch.Shift</td>
+                                    <td>@r.Batch.StartDate.ToString("yyyy-MM-dd")</td>
+                                    <td>
+                                        @r.PresentCount present
+                                        @if (r.Batch.Capacity > 0)
+                                        {
+                                            <span class="cp-muted"> of @r.Batch.Capacity</span>
+                                        }
+                                        @if (r.StudentCount != r.PresentCount)
+                                        {
+                                            <span class="cp-muted">(@r.StudentCount in all)</span>
+                                        }
+                                    </td>
+                                    <td><span class="bd @(r.Batch.Status == "Active" ? "bd-ac" : "bd-dr")">@r.Batch.Status</span></td>
+                                    <td>
+                                        <div class="cp-actions">
+                                            <a class="btn btn-outline-primary btn-sm" asp-action="Edit" asp-route-id="@r.Batch.Id">Edit</a>
+                                            <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@r.Batch.Id">Delete</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</div>

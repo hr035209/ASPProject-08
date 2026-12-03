@@ -1,0 +1,64 @@
+﻿@using System.Security.Claims
+@{
+    ViewData["Title"] = "Home";
+
+    var isAdmin = User.IsInRole("Admin");
+    var name = User.Identity?.Name ?? "";
+    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    <div class="cl-head">
+        <div>
+            <h1 class="mb-1">Welcome, @name</h1>
+            <div class="cp-muted">You are signed in as @role.</div>
+        </div>
+        <span class="cl-badge">@role</span>
+    </div>
+
+    <div class="stat-row">
+        @if (isAdmin)
+        {
+            <div class="stat-card">
+                <span class="dot" style="background:#0369a1">S</span>
+                <div><div class="num">@ViewBag.Students</div><div class="cp-muted">Students</div></div>
+            </div>
+        }
+        <div class="stat-card">
+            <span class="dot" style="background:#15803d">C</span>
+            <div><div class="num">@ViewBag.Courses</div><div class="cp-muted">Courses</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#b45309">T</span>
+            <div><div class="num">@ViewBag.Teachers</div><div class="cp-muted">Teachers</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#6d28d9">G</span>
+            <div><div class="num">@ViewBag.Categories</div><div class="cp-muted">Categories</div></div>
+        </div>
+    </div>
+
+    <section class="pcard" style="max-width:560px">
+        <div class="ph">Quick links</div>
+        <div class="pb">
+            @if (isAdmin)
+            {
+                <a class="menu" asp-controller="Student" asp-action="Index">
+                    <span>Students</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+            }
+            <a class="menu" asp-controller="Course" asp-action="Index">
+                <span>Course List</span><span class="go" aria-hidden="true">&rsaquo;</span>
+            </a>
+            <a class="menu" asp-controller="Teacher" asp-action="Index">
+                <span>Teacher List</span><span class="go" aria-hidden="true">&rsaquo;</span>
+            </a>
+            <a class="menu" asp-controller="Profile" asp-action="Index">
+                <span>My profile</span><span class="go" aria-hidden="true">&rsaquo;</span>
+            </a>
+        </div>
+    </section>
+</div>

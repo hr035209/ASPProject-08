@@ -1,0 +1,47 @@
+﻿@model ASPProject.Models.Teacher
+@{
+    ViewData["Title"] = "Edit teacher";
+    int? courseId = ViewBag.CourseId as int?;
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:760px">
+    <div class="cp-muted mb-3">
+        @if (courseId.HasValue)
+        {
+            <a asp-action="OpenCourse" asp-route-id="@courseId" asp-route-teacherId="@Model.Id">@Model.FullName</a>
+        }
+        else
+        {
+            <a asp-action="Details" asp-route-id="@Model.Id">@Model.FullName</a>
+        }
+        / Edit
+    </div>
+
+    <section class="pcard">
+        <div class="ph"><span>Edit teacher</span><span class="ph-sub">Admin only</span></div>
+        <div class="pb">
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" name="courseId" value="@courseId" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <partial name="_TeacherFields" model="Model" />
+
+                <div class="btn-row">
+                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                    @if (courseId.HasValue)
+                    {
+                        <a asp-action="OpenCourse" asp-route-id="@courseId" asp-route-teacherId="@Model.Id" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                    }
+                    else
+                    {
+                        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </section>
+</div>

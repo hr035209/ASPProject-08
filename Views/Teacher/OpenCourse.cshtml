@@ -1,0 +1,823 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@using Microsoft.AspNetCore.Html
+@model CourseTeachersViewModel
+
+@functions {
+    static IHtmlContent Icon(string d) => new HtmlString(
+        "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"" + d + "\"/></svg>");
+}
+
+@{
+    var course = Model.Course;
+    ViewData["Title"] = course.Title + ": teachers";
+
+    var isAdmin = User.IsInRole("Admin");
+    var isUser = User.Identity?.IsAuthenticated == true;
+    var sel = Model.Selected;
+    var v = Model.View;
+    var activeTeachers = Model.Teachers.Where(t => t.Status != "Inactive").ToList();
+
+    const string IcTeach = "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6";
+    const string IcOv = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+    const string IcSt = "M5 20V10M12 20V4M19 20v-7";
+    const string IcWl = "M3 12h4l3-8 4 16 3-8h4";
+    const string IcRv = "M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z";
+    const string IcRp = "M7 3h8l4 4v14H7zM14 3v5h5";
+    const string IcAs = "M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1";
+    const string IcSc = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+    const string IcLv = "M12 8v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z";
+    const string IcDc = "M3 7h6l2 2h10v10H3z";
+    const string IcIe = "M12 3v12m0 0l-4-4m4 4l4-4M5 21h14";
+    const string IcNt = "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0";
+    const string IcLg = "M4 6h16M4 12h16M4 18h10";
+    const string IcBn = "M3 12a9 9 0 109-9M3 4v5h5";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    <div class="cp-muted mb-3 no-print">
+        <a asp-action="Index">Teacher List</a> /
+        <a asp-action="Index" asp-route-categoryId="@course.CategoryId">@Model.CategoryName</a> /
+        @course.Title
+    </div>
+
+    <div class="cl-head">
+        <div class="cl-title">
+            <div class="cl-icon" style="background:@Model.Color">@CourseUi.Code(course.Title)</div>
+            <div>
+                <h1>@course.Title</h1>
+                <div class="badges">
+                    @if (!string.IsNullOrWhiteSpace(course.Duration))
+                    {
+                        <span class="chip">@course.Duration</span>
+                    }
+                    <span class="chip">@course.Level</span>
+                    <span class="bd @(course.Status == "Active" ? "bd-ac" : "bd-dr")">@course.Status</span>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="cl-badge">@(isAdmin ? "Admin view" : "Viewer")</span>
+            <a asp-action="Index" asp-route-categoryId="@course.CategoryId" class="btn btn-outline-secondary btn-sm">Back to courses</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <div class="stat-row">
+        <div class="stat-card">
+            <span class="dot" style="background:#0369a1">@Icon(IcTeach)</span>
+            <div><div class="num">@Model.Teachers.Count</div><div class="cp-muted">Teachers</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#15803d">@Icon(IcOv)</span>
+            <div><div class="num">@Model.ActiveCount</div><div class="cp-muted">Active</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#b45309">@Icon(IcLv)</span>
+            <div><div class="num">@(Model.OnLeaveCount + Model.OnLeaveUntil.Count(x => Model.Teachers.Any(t => t.Id == x.Key && t.Status != "On leave")))</div><div class="cp-muted">On leave</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#6d28d9">@Icon(IcSt)</span>
+            <div><div class="num">@Model.AverageExperience yrs</div><div class="cp-muted">Average experience</div></div>
+        </div>
+    </div>
+
+    <div class="course-grid">
+
+        @* ========== LEFT: teachers of this course ========== *@
+        <aside class="pcard">
+            <div class="ph">Teachers</div>
+            <div class="pb">
+                <input id="tlSearch" class="form-control mb-3" placeholder="Search teacher" aria-label="Search teacher" />
+
+                <a asp-action="OpenCourse" asp-route-id="@course.Id"
+                   class="tl @(v == "table" ? "active" : "")">
+                    <span class="ct" style="background:@Model.Color">@CourseUi.Code(course.Title)</span>
+                    <span>
+                        <span class="nm2">All teachers</span>
+                        <span class="cp-muted">@Model.Teachers.Count teachers, table view</span>
+                    </span>
+                </a>
+
+                @foreach (var t in Model.Teachers)
+                {
+                    <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-teacherId="@t.Id"
+                       data-tl-name="@t.FullName.ToLowerInvariant()"
+                       class="tl @(sel?.Id == t.Id ? "active" : "")">
+                        <span class="av-sm" style="background:@CourseUi.Color(t.Id)">@TeacherUi.Initials(t.FullName)</span>
+                        <span>
+                            <span class="nm2">@t.FullName</span>
+                            <span class="cp-muted">@t.Designation</span>
+                        </span>
+                    </a>
+                }
+
+                <div class="hint"><strong aria-hidden="true">i</strong><span>Pick a teacher to read the information. Only an Admin can change it.</span></div>
+            </div>
+        </aside>
+
+        @* ========== MIDDLE ========== *@
+        <div>
+
+            @* ----- teacher table (default) ----- *@
+            @if (v == "table")
+            {
+                <section class="pcard">
+                    <div class="ph">
+                        <span>Teachers of @course.Title</span>
+                        <span class="ph-sub">@Model.Teachers.Count @(Model.Teachers.Count == 1 ? "teacher" : "teachers")</span>
+                    </div>
+                    <div class="pb">
+                        @if (!Model.Teachers.Any())
+                        {
+                            <p class="cp-muted">No teacher is assigned to this course yet.</p>
+                            @if (isAdmin)
+                            {
+                                <a class="btn btn-primary btn-sm" asp-action="Create" asp-route-categoryId="@course.CategoryId" asp-route-courseIds="@course.Id">Add teacher</a>
+                            }
+                        }
+                        else
+                        {
+                            <div class="fl">
+                                <input type="search" id="tbSearch" class="form-control form-control-sm" style="max-width:260px"
+                                       placeholder="Search teacher" aria-label="Search teacher in the table" />
+                                <select id="tbStatus" class="form-select form-select-sm w-auto" aria-label="Status">
+                                    <option value="">All status</option>
+                                    <option value="Active">Active</option>
+                                    <option value="On leave">On leave</option>
+                                    @if (isAdmin)
+                                    {
+                                        <option value="Inactive">Inactive</option>
+                                    }
+                                </select>
+                                <span class="cp-muted" id="tbCount">@Model.Teachers.Count shown</span>
+                            </div>
+
+                            <div class="tscroll">
+                                <table class="tbl ttable">
+                                    <thead>
+                                        <tr>
+                                            <th>Teacher</th>
+                                            <th>Designation</th>
+                                            <th>Experience</th>
+                                            <th>Status</th>
+                                            @if (isUser)
+                                            {
+                                                <th>Email</th>
+                                            }
+                                            <th><span class="visually-hidden">Actions</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var t in Model.Teachers)
+                                        {
+                                            var onLeave = Model.OnLeaveUntil.TryGetValue(t.Id, out var until);
+
+                                            <tr class="clickable @(Model.HighlightId == t.Id ? "hl" : "")"
+                                                data-href="@Url.Action("OpenCourse", "Teacher", new { id = course.Id, teacherId = t.Id })"
+                                                data-name="@t.FullName.ToLowerInvariant()"
+                                                data-status="@(onLeave ? "On leave" : t.Status)">
+                                                <td>
+                                                    <span class="av-sm" style="background:@CourseUi.Color(t.Id)">@TeacherUi.Initials(t.FullName)</span>
+                                                    <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-teacherId="@t.Id">@t.FullName</a>
+                                                </td>
+                                                <td>@t.Designation</td>
+                                                <td>@t.ExperienceYears yrs</td>
+                                                <td>
+                                                    @if (onLeave)
+                                                    {
+                                                        <span class="bd bd-nw">On leave until @until.ToString("dd MMM")</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="bd @TeacherUi.StatusClass(t.Status)">@t.Status</span>
+                                                    }
+                                                </td>
+                                                @if (isUser)
+                                                {
+                                                    <td>@(string.IsNullOrWhiteSpace(t.Email) ? "-" : t.Email)</td>
+                                                }
+                                                <td>
+                                                    <div class="cp-actions">
+                                                        <a class="btn btn-outline-primary btn-sm" asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-teacherId="@t.Id">View</a>
+                                                        @if (isAdmin)
+                                                        {
+                                                            <a class="btn btn-outline-primary btn-sm" asp-action="Edit" asp-route-id="@t.Id" asp-route-courseId="@course.Id">Edit</a>
+                                                        }
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="cp-muted mb-0" id="tbEmpty" hidden>No teacher matches your search.</p>
+                            <p class="cp-muted mt-3 mb-0">Click a teacher to read the full information. Edit is for Admin only.</p>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- one teacher: read only information ----- *@
+            @if (v == "teacher" && sel != null)
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Teacher information</span><span class="ph-sub">Read only</span></div>
+                    <div class="pb">
+                        <a asp-action="OpenCourse" asp-route-id="@course.Id" class="btn btn-outline-secondary btn-sm">Back to all teachers</a>
+
+                        <div class="hd2 mt-3">
+                            <div class="av-lg" style="background:@CourseUi.Color(sel.Id);margin:0;width:72px;height:72px;font-size:1.5rem">@TeacherUi.Initials(sel.FullName)</div>
+                            <div>
+                                <div class="t-name">@sel.FullName</div>
+                                <div class="cp-muted">@sel.Designation</div>
+                                <div class="mt-1">
+                                    @if (Model.OnLeaveUntil.TryGetValue(sel.Id, out var selUntil))
+                                    {
+                                        <span class="bd bd-nw">On leave until @selUntil.ToString("dd MMM yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="bd @TeacherUi.StatusClass(sel.Status)">@sel.Status</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="note"><span aria-hidden="true">i</span><span>This information can only be changed by an Admin.</span></div>
+
+                        <div class="fgrid">
+                            <div class="fld"><div class="cp-muted">Experience</div><div class="fv">@sel.ExperienceYears yrs</div></div>
+                            <div class="fld"><div class="cp-muted">Courses taught</div><div class="fv">@Model.SelectedCourses.Count</div></div>
+                            <div class="fld"><div class="cp-muted">Email</div><div class="fv">@(isUser ? (string.IsNullOrWhiteSpace(sel.Email) ? "Not set" : sel.Email) : "Sign in to see")</div></div>
+                            <div class="fld"><div class="cp-muted">Phone</div><div class="fv">@(isUser ? (string.IsNullOrWhiteSpace(sel.Phone) ? "Not set" : sel.Phone) : "Sign in to see")</div></div>
+                        </div>
+
+                        <h2 class="cp-title">Courses</h2>
+                        <div class="badges mb-3">
+                            @foreach (var c in Model.SelectedCourses)
+                            {
+                                <a class="chip" asp-action="OpenCourse" asp-route-id="@c.Id">@c.Title</a>
+                            }
+                            @if (!Model.SelectedCourses.Any())
+                            {
+                                <span class="cp-muted">None</span>
+                            }
+                        </div>
+
+                        <h2 class="cp-title">Weekly schedule</h2>
+                        @if (!Model.SelectedSlots.Any())
+                        {
+                            <p class="cp-muted">No classes have been added yet.</p>
+                        }
+                        else
+                        {
+                            <div class="tscroll mb-3">
+                                <table class="tbl ttable">
+                                    <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Room</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var s in Model.SelectedSlots.OrderBy(s => Array.IndexOf(ScheduleUi.Order, s.Day)).ThenBy(s => s.Start))
+                                        {
+                                            <tr>
+                                                <td>@ScheduleUi.DayName(s.Day)</td>
+                                                <td>@ScheduleUi.Time(s.Start) to @ScheduleUi.Time(s.End)</td>
+                                                <td>@(Model.CourseTitles.TryGetValue(s.CourseId, out var ct) ? ct : "-")</td>
+                                                <td>@(string.IsNullOrWhiteSpace(s.Room) ? "-" : s.Room)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+
+
+                        <h2 class="cp-title">Ratings and feedback</h2>
+                        <p class="cp-muted">
+                            @(Model.ReviewCount == 0
+                                ? "No review has been given in this course yet."
+                                : Model.ReviewAverage.ToString("0.0") + " out of 5 from " + Model.ReviewCount + " review(s) in this course.")
+                        </p>
+
+                        @foreach (var r in Model.Reviews.Take(20))
+                        {
+                            <div class="review">
+                                <div class="d-flex justify-content-between gap-2 flex-wrap">
+                                    <b>@r.Rating / 5</b>
+                                    <span class="cp-muted">
+                                        @(r.Anonymous && !isAdmin ? "Anonymous" : r.AuthorName)@(r.Anonymous && isAdmin ? " (posted anonymously)" : "")
+                                        &middot; @r.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                                    </span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(r.Comment))
+                                {
+                                    <p class="cp-text mb-1 mt-1">@r.Comment</p>
+                                }
+                                @if (isAdmin || r.Id == Model.MyReview?.Id)
+                                {
+                                    <form asp-action="DeleteReview" method="post" class="m-0 mt-1"
+                                          onsubmit="return confirm('Delete this review?');">
+                                        <input type="hidden" name="id" value="@r.Id" />
+                                        <input type="hidden" name="courseId" value="@course.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete review</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+
+                        @if (Model.CanReview)
+                        {
+                            <form asp-action="SaveReview" method="post" class="reviewform">
+                                <input type="hidden" name="teacherId" value="@sel.Id" />
+                                <input type="hidden" name="courseId" value="@course.Id" />
+
+                                <label class="form-label" for="rv-r">Your rating</label>
+                                <select id="rv-r" name="rating" class="form-select form-select-sm w-auto mb-2">
+                                    @for (var i = 5; i >= 1; i--)
+                                    {
+                                        <option value="@i" selected="@(Model.MyReview?.Rating == i)">@i out of 5</option>
+                                    }
+                                </select>
+
+                                <label class="form-label" for="rv-c">Comment (optional)</label>
+                                <textarea id="rv-c" name="comment" class="form-control mb-2" rows="3" maxlength="500">@Model.MyReview?.Comment</textarea>
+
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" id="rv-a" name="anonymous" value="true" checked="@(Model.MyReview?.Anonymous == true)" />
+                                    <label class="form-check-label" for="rv-a">Post anonymously (only the Admin sees your name)</label>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-sm">@(Model.MyReview == null ? "Submit review" : "Update review")</button>
+                            </form>
+                        }
+                        else if (!isUser)
+                        {
+                            <p class="cp-muted">Sign in as a student to rate this teacher.</p>
+                        }
+
+
+                        <h2 class="cp-title">Bio</h2>
+                        <p class="cp-text">@(string.IsNullOrWhiteSpace(sel.Bio) ? "No bio has been added yet." : sel.Bio)</p>
+
+                        <h2 class="cp-title">Qualifications</h2>
+                        <p class="cp-text">@(string.IsNullOrWhiteSpace(sel.Qualifications) ? "No qualifications have been added yet." : sel.Qualifications)</p>
+
+                        @if (isAdmin)
+                        {
+                            <h2 class="cp-title">Leave</h2>
+                            @if (!Model.SelectedLeaves.Any())
+                            {
+                                <p class="cp-muted">No leave has been recorded.</p>
+                            }
+                            else
+                            {
+                                <div class="tscroll mb-3">
+                                    <table class="tbl ttable">
+                                        <thead><tr><th>From</th><th>To</th><th>Status</th><th>Substitute</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var l in Model.SelectedLeaves)
+                                            {
+                                                <tr>
+                                                    <td>@l.FromDate.ToString("dd MMM yyyy")</td>
+                                                    <td>@l.ToDate.ToString("dd MMM yyyy")</td>
+                                                    <td><span class="bd @(l.Status == "Approved" ? "bd-ac" : l.Status == "Pending" ? "bd-nw" : "bd-dr")">@l.Status</span></td>
+                                                    <td>@(l.Substitute?.FullName ?? "-")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        }
+
+                        <div class="btn-row mt-3">
+                            <a class="btn btn-primary btn-sm" asp-action="DownloadPdf" asp-route-id="@sel.Id">Download PDF</a>
+                            <a class="btn btn-outline-primary btn-sm" asp-action="Details" asp-route-id="@sel.Id">Open full profile</a>
+
+                            @if (isAdmin)
+                            {
+                                <a class="btn btn-outline-primary btn-sm" asp-action="DownloadWord" asp-route-id="@sel.Id">Download Word</a>
+                                <a class="btn btn-outline-primary btn-sm" asp-action="Edit" asp-route-id="@sel.Id" asp-route-courseId="@course.Id">Edit teacher</a>
+
+                                <form asp-action="RemoveFromCourse" method="post" class="m-0"
+                                      onsubmit="return confirm('Remove this teacher from this course?');">
+                                    <input type="hidden" name="teacherId" value="@sel.Id" />
+                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Remove from this course</button>
+                                </form>
+
+                                <form asp-action="Delete" asp-route-id="@sel.Id" asp-route-courseId="@course.Id" method="post" class="m-0"
+                                      onsubmit="return confirm('Delete this teacher?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete teacher</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </section>
+            }
+
+            @* ----- schedule of this course ----- *@
+            @if (v == "schedule")
+            {
+                <section class="pcard">
+                    <div class="ph">
+                        <span>Schedule of @course.Title</span>
+                        <span class="ph-sub">@Model.CourseSlots.Count @(Model.CourseSlots.Count == 1 ? "class" : "classes") a week</span>
+                    </div>
+                    <div class="pb">
+                        @if (isAdmin)
+                        {
+                            @if (!activeTeachers.Any())
+                            {
+                                <p class="cp-muted">Assign a teacher to this course first, then add classes.</p>
+                            }
+                            else
+                            {
+                                <form asp-action="AddSlot" method="post" class="slotform">
+                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                    <div>
+                                        <label class="form-label" for="sl-t">Teacher</label>
+                                        <select id="sl-t" name="teacherId" class="form-select form-select-sm">
+                                            @foreach (var t in activeTeachers)
+                                            {
+                                                <option value="@t.Id">@t.FullName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="sl-d">Day</label>
+                                        <select id="sl-d" name="day" class="form-select form-select-sm">
+                                            @foreach (var d in ScheduleUi.Order)
+                                            {
+                                                <option value="@d">@ScheduleUi.DayName(d)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="sl-s">Start</label>
+                                        <input id="sl-s" name="start" type="time" class="form-control form-control-sm" required />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="sl-e">End</label>
+                                        <input id="sl-e" name="end" type="time" class="form-control form-control-sm" required />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="sl-r">Room</label>
+                                        <input id="sl-r" name="room" class="form-control form-control-sm" maxlength="50" placeholder="Optional" />
+                                    </div>
+                                    <div>
+                                        <button type="submit" class="btn btn-primary btn-sm">Add class</button>
+                                    </div>
+                                </form>
+                                <p class="cp-muted">A teacher cannot have two classes at the same time, even in different courses.</p>
+                            }
+                        }
+
+                        @if (!Model.CourseSlots.Any())
+                        {
+                            <p class="cp-muted mb-0">No classes have been added to this course yet.</p>
+                        }
+                        else
+                        {
+                            <div class="sched">
+                                @foreach (var d in ScheduleUi.Order)
+                                {
+                                    var daySlots = Model.CourseSlots.Where(s => s.Day == d).OrderBy(s => s.Start).ToList();
+                                    <div class="sday">
+                                        <div class="sday-h">@ScheduleUi.DayName(d)</div>
+                                        @foreach (var s in daySlots)
+                                        {
+                                            <div class="slot">
+                                                <div class="slot-time">@ScheduleUi.Time(s.Start) to @ScheduleUi.Time(s.End)</div>
+                                                <div>@s.Teacher?.FullName</div>
+                                                @if (!string.IsNullOrWhiteSpace(s.Room))
+                                                {
+                                                    <div class="cp-muted">Room @s.Room</div>
+                                                }
+                                                @if (isAdmin)
+                                                {
+                                                    <form asp-action="DeleteSlot" method="post" class="m-0 mt-1"
+                                                          onsubmit="return confirm('Remove this class?');">
+                                                        <input type="hidden" name="id" value="@s.Id" />
+                                                        <input type="hidden" name="courseId" value="@course.Id" />
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        }
+                                        @if (!daySlots.Any())
+                                        {
+                                            <div class="cp-muted">No class</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+           
+
+            @* ----- Statistics, Workload, Ratings, Report of this course ----- *@
+            @if ((v == "stats" || v == "workload" || v == "ratings" || v == "report") && Model.Insights != null)
+            {
+                var heading = v == "stats" ? "Statistics"
+                            : v == "workload" ? "Workload"
+                            : v == "ratings" ? "Ratings and feedback"
+                            : "Report";
+
+                <section class="pcard">
+                    <div class="ph"><span>@heading</span><span class="ph-sub">@course.Title</span></div>
+                    <div class="pb">
+                        @if (v == "stats")
+                        {
+                            <partial name="_TeacherStats" model="Model.Insights" />
+                        }
+                        else if (v == "workload")
+                        {
+                            <partial name="_TeacherWorkload" model="Model.Insights" />
+                        }
+                        else if (v == "ratings")
+                        {
+                            <partial name="_TeacherRatings" model="Model.Insights" />
+                        }
+                        else
+                        {
+                            <partial name="_TeacherReport" model="Model.Insights" />
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- leave and substitutes (Admin) ----- *@
+            @if (v == "leave")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Leave and substitutes</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        @if (!Model.Teachers.Any())
+                        {
+                            <p class="cp-muted mb-0">No teacher is assigned to this course yet.</p>
+                        }
+                        else
+                        {
+                            <form asp-action="AddLeave" method="post" class="slotform">
+                                <input type="hidden" name="courseId" value="@course.Id" />
+                                <div>
+                                    <label class="form-label" for="lv-t">Teacher</label>
+                                    <select id="lv-t" name="teacherId" class="form-select form-select-sm">
+                                        @foreach (var t in Model.Teachers)
+                                        {
+                                            <option value="@t.Id">@t.FullName</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="lv-f">First day</label>
+                                    <input id="lv-f" name="fromDate" type="date" class="form-control form-control-sm" required />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="lv-l">Last day</label>
+                                    <input id="lv-l" name="toDate" type="date" class="form-control form-control-sm" required />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="lv-s">Status</label>
+                                    <select id="lv-s" name="status" class="form-select form-select-sm">
+                                        <option value="Approved">Approved</option>
+                                        <option value="Pending">Pending</option>
+                                        <option value="Rejected">Rejected</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="lv-b">Substitute</label>
+                                    <select id="lv-b" name="substituteId" class="form-select form-select-sm">
+                                        <option value="">No substitute</option>
+                                        @foreach (var t in Model.SubstituteChoices)
+                                        {
+                                            <option value="@t.Id">@t.FullName</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="lv-r">Reason</label>
+                                    <input id="lv-r" name="reason" class="form-control form-control-sm" maxlength="300" placeholder="Optional" />
+                                </div>
+                                <div>
+                                    <button type="submit" class="btn btn-primary btn-sm">Save leave</button>
+                                </div>
+                            </form>
+                            <p class="cp-muted">A substitute must not be on leave, and must be free at the times of the classes they cover.</p>
+
+                            @if (!Model.Leaves.Any())
+                            {
+                                <p class="cp-muted mb-0">No leave has been recorded for the teachers of this course.</p>
+                            }
+                            else
+                            {
+                                <div class="tscroll">
+                                    <table class="tbl ttable">
+                                        <thead>
+                                            <tr><th>Teacher</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Substitute</th><th><span class="visually-hidden">Actions</span></th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var l in Model.Leaves)
+                                            {
+                                                <tr>
+                                                    <td>@l.Teacher?.FullName</td>
+                                                    <td>@l.FromDate.ToString("dd MMM yyyy")</td>
+                                                    <td>@l.ToDate.ToString("dd MMM yyyy")</td>
+                                                    <td>@(string.IsNullOrWhiteSpace(l.Reason) ? "-" : l.Reason)</td>
+                                                    <td><span class="bd @(l.Status == "Approved" ? "bd-ac" : l.Status == "Pending" ? "bd-nw" : "bd-dr")">@l.Status</span></td>
+                                                    <td>@(l.Substitute?.FullName ?? "-")</td>
+                                                    <td>
+                                                        <div class="cp-actions">
+                                                            @if (l.Status == "Pending")
+                                                            {
+                                                                <form asp-action="DecideLeave" method="post" class="m-0">
+                                                                    <input type="hidden" name="id" value="@l.Id" />
+                                                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                                                    <input type="hidden" name="decision" value="approve" />
+                                                                    <button type="submit" class="btn btn-outline-primary btn-sm">Approve</button>
+                                                                </form>
+                                                                <form asp-action="DecideLeave" method="post" class="m-0">
+                                                                    <input type="hidden" name="id" value="@l.Id" />
+                                                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                                                    <input type="hidden" name="decision" value="reject" />
+                                                                    <button type="submit" class="btn btn-outline-secondary btn-sm">Reject</button>
+                                                                </form>
+                                                            }
+                                                            <form asp-action="DeleteLeave" method="post" class="m-0"
+                                                                  onsubmit="return confirm('Delete this leave?');">
+                                                                <input type="hidden" name="id" value="@l.Id" />
+                                                                <input type="hidden" name="courseId" value="@course.Id" />
+                                                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                                            </form>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- assign an existing teacher to this course (Admin) ----- *@
+            @if (v == "addexisting")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Assign existing teacher</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        <p class="cp-muted">Teachers who do not teach @course.Title yet.</p>
+
+                        @if (!Model.Available.Any())
+                        {
+                            <p class="mb-0">Every teacher already teaches this course. Use <b>Add teacher</b> to create a new one.</p>
+                        }
+                        else
+                        {
+                            <table class="tbl">
+                                <thead><tr><th>Teacher</th><th>Designation</th><th>Status</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var t in Model.Available)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <span class="av-sm" style="background:@CourseUi.Color(t.Id)">@TeacherUi.Initials(t.FullName)</span>
+                                                @t.FullName
+                                            </td>
+                                            <td>@t.Designation</td>
+                                            <td><span class="bd @TeacherUi.StatusClass(t.Status)">@t.Status</span></td>
+                                            <td>
+                                                <form asp-action="AssignExisting" method="post" class="m-0">
+                                                    <input type="hidden" name="courseId" value="@course.Id" />
+                                                    <input type="hidden" name="teacherId" value="@t.Id" />
+                                                    <button type="submit" class="btn btn-outline-primary btn-sm">Assign to this course</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        @* ========== RIGHT: tools ========== *@
+        <aside class="pcard">
+            <div class="ph">Overview &amp; Tools</div>
+            <div class="pb">
+                <div class="mh" style="margin-top:0">View</div>
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" class="menu @(v == "table" || v == "teacher" ? "active" : "")">
+                    @Icon(IcTeach)<span>Teachers</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="schedule" class="menu @(v == "schedule" ? "active" : "")">
+                    @Icon(IcSc)<span>Schedule</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="workload" class="menu @(v == "workload" ? "active" : "")">
+                    @Icon(IcWl)<span>Workload</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="stats" class="menu @(v == "stats" ? "active" : "")">
+                    @Icon(IcSt)<span>Statistics</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="ratings" class="menu @(v == "ratings" ? "active" : "")">
+                    @Icon(IcRv)<span>Ratings and feedback</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="report" class="menu @(v == "report" ? "active" : "")">
+                    @Icon(IcRp)<span>Report</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+
+                @if (isAdmin)
+                {
+                    <div class="mh">Manage</div>
+                    <a asp-action="Create" asp-route-categoryId="@course.CategoryId" asp-route-courseIds="@course.Id" class="menu">
+                        @Icon(IcTeach)<span>Add teacher <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="addexisting" class="menu @(v == "addexisting" ? "active" : "")">
+                        @Icon(IcAs)<span>Assign existing teacher <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a asp-action="OpenCourse" asp-route-id="@course.Id" asp-route-view="leave" class="menu @(v == "leave" ? "active" : "")">
+                        @Icon(IcLv)<span>Leave and substitutes <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcDc)<span>Documents <span class="tag">Soon</span></span></span>
+
+                    <div class="mh">More tools</div>
+                    <a asp-action="ExportCsv" asp-route-courseId="@course.Id" class="menu">
+                        @Icon(IcIe)<span>Export CSV <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcNt)<span>Notices <span class="tag">Soon</span></span></span>
+                    <a asp-controller="Course" asp-action="Index" asp-route-view="log" class="menu">
+                        @Icon(IcLg)<span>Activity log <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcBn)<span>Recycle bin <span class="tag">Soon</span></span></span>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // search in the left list
+            var box = document.getElementById('tlSearch');
+            if (box) {
+                box.addEventListener('input', function () {
+                    var t = box.value.toLowerCase();
+                    document.querySelectorAll('[data-tl-name]').forEach(function (el) {
+                        el.hidden = el.dataset.tlName.indexOf(t) === -1;
+                    });
+                });
+            }
+
+            // a whole table row opens the teacher information
+            document.querySelectorAll('tr[data-href]').forEach(function (row) {
+                row.addEventListener('click', function (e) {
+                    if (e.target.closest('a, button')) return;
+                    window.location.href = row.dataset.href;
+                });
+            });
+
+            // search and status filter in the table
+            var search = document.getElementById('tbSearch');
+            var status = document.getElementById('tbStatus');
+            var rows = document.querySelectorAll('tbody tr[data-name]');
+            var count = document.getElementById('tbCount');
+            var empty = document.getElementById('tbEmpty');
+
+            function apply() {
+                var term = search.value.toLowerCase();
+                var shown = 0;
+                rows.forEach(function (r) {
+                    var ok = r.dataset.name.indexOf(term) !== -1 && (!status.value || r.dataset.status === status.value);
+                    r.hidden = !ok;
+                    if (ok) shown++;
+                });
+                if (count) count.textContent = shown + ' shown';
+                if (empty) empty.hidden = shown !== 0;
+            }
+
+            if (search && status) {
+                search.addEventListener('input', apply);
+                status.addEventListener('change', apply);
+            }
+        })();
+    </script>
+}

@@ -1,0 +1,19 @@
+﻿@model ASPProject.Models.Course
+@{
+    ViewData["Title"] = "Edit course";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:720px">
+    <div class="cp-panel">
+        <h1 class="h4 mb-3">Edit course</h1>
+
+        <form asp-action="EditCourse" asp-route-id="@Model.Id" method="post">
+            <input type="hidden" asp-for="Id" />
+            <partial name="_CourseFields" model="Model" />
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,31 @@
+@model ASPProject.Models.Student
+@{
+    ViewData["Title"] = "Edit student";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:900px">
+    <div class="cp-muted mb-3">
+        <a asp-action="Index">Students</a> /
+        <a asp-action="Details" asp-route-id="@Model.Id">@Model.FullName</a> / Edit
+    </div>
+
+    <section class="pcard">
+        <div class="ph"><span>Edit student</span><span class="ph-sub">Admin only</span></div>
+        <div class="pb">
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                <input type="hidden" asp-for="Id" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <partial name="_StudentFields" model="Model" />
+
+                <div class="btn-row">
+                    <button type="submit" class="btn btn-primary">Save changes</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>

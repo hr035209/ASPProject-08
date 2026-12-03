@@ -1,0 +1,66 @@
+@model ASPProject.Models.Student
+@{
+    ViewData["Title"] = Model.FullName;
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:900px">
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+
+    <div class="cp-muted mb-3"><a asp-action="Index">Students</a> / @Model.FullName</div>
+
+    <section class="pcard">
+        <div class="ph"><span>@Model.FullName</span><span class="ph-sub">Student information</span></div>
+        <div class="pb">
+
+            <div class="mb-3">
+                <span class="bd @(Model.Status == "Active" ? "bd-ac" : "bd-dr")">@Model.Status</span>
+                @if (Model.Stage == "Past")
+                {
+                    <span class="bd bd-in">Past</span>
+                }
+                else if (Model.Stage == "Leave")
+                {
+                    <span class="bd bd-nw">Leave</span>
+                }
+                else
+                {
+                    <span class="bd bd-in">Present</span>
+                }
+            </div>
+
+            <div class="sfields">
+                <div class="sfield"><div class="cp-muted">Father's name</div><div class="fv">@(string.IsNullOrWhiteSpace(Model.FatherName) ? "Not set" : Model.FatherName)</div></div>
+                <div class="sfield"><div class="cp-muted">Gender</div><div class="fv">@(string.IsNullOrWhiteSpace(Model.Gender) ? "Not set" : Model.Gender)</div></div>
+                <div class="sfield"><div class="cp-muted">Phone</div><div class="fv">@(string.IsNullOrWhiteSpace(Model.Phone) ? "Not set" : Model.Phone)</div></div>
+                <div class="sfield"><div class="cp-muted">Address / Location</div><div class="fv">@(string.IsNullOrWhiteSpace(Model.Address) ? "Not set" : Model.Address)</div></div>
+                <div class="sfield"><div class="cp-muted">Join date</div><div class="fv">@Model.EnrolledOn.ToString("yyyy-MM-dd (dddd)")</div></div>
+                <div class="sfield"><div class="cp-muted">Batch</div><div class="fv">@(Model.Batch?.Name ?? "No batch yet")</div></div>
+                <div class="sfield"><div class="cp-muted">Course</div><div class="fv">@(ViewBag.CourseTitle ?? "-")</div></div>
+                <div class="sfield"><div class="cp-muted">Category</div><div class="fv">@(ViewBag.CategoryName ?? "-")</div></div>
+
+                @if (Model.Stage == "Leave")
+                {
+                    <div class="sfield"><div class="cp-muted">Left on</div><div class="fv">@(Model.LeftOn?.ToString("yyyy-MM-dd") ?? "-")</div></div>
+                    <div class="sfield"><div class="cp-muted">Reason</div><div class="fv">@(string.IsNullOrWhiteSpace(Model.LeaveReason) ? "Not set" : Model.LeaveReason)</div></div>
+                }
+            </div>
+
+            <div class="btn-row mt-4">
+                <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+                <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@Model.Id">Delete</a>
+                <a class="btn btn-outline-secondary" asp-action="Index">Back to students</a>
+            </div>
+
+            <p class="cp-muted mt-3 mb-0">
+                Last updated @((Model.UpdatedAt ?? Model.CreatedAt).ToLocalTime().ToString("dd MMM yyyy"))@(string.IsNullOrWhiteSpace(Model.UpdatedBy) ? "" : " by " + Model.UpdatedBy).
+            </p>
+        </div>
+    </section>
+</div>

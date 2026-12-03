@@ -1,0 +1,221 @@
+﻿﻿@using System.Security.Claims
+<!DOCTYPE html>
+<html lang="en" data-theme="ocean">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - ASPProject</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
+    <script>
+            // Apply the saved theme before the page paints (only the 4 remaining themes are allowed)
+            try {
+                var saved = localStorage.getItem('aspTheme');
+                var allowed = ['ocean', 'sunset', 'forest', 'berry'];
+                document.documentElement.setAttribute('data-theme', allowed.indexOf(saved) > -1 ? saved : 'ocean');
+            } catch (e) { }
+    </script>
+
+    <!-- Menu links and Theme dropdown styling -->
+    <style>
+            html .app-navbar {
+                flex-wrap: nowrap;
+                align-items: flex-start;
+            }
+
+                html .app-navbar .navbar-brand {
+                    flex: none;
+                }
+
+                html .app-navbar .navbar-nav {
+                    flex: 1 1 0;
+                    min-width: 0;
+                }
+
+                html .app-navbar > .d-flex {
+                    flex: none;
+                    margin-left: auto;
+                }
+            html .app-navbar .navbar-nav {
+                flex-wrap: wrap;
+                align-items: center;
+            }
+
+                html .app-navbar .navbar-nav .nav-link {
+                    text-transform: uppercase;
+                    font-size: .8rem;
+                    font-weight: 600;
+                    letter-spacing: .03em;
+                    padding: .5rem .75rem;
+                    color: rgba(255,255,255,.92);
+                }
+
+                    html .app-navbar .navbar-nav .nav-link:hover,
+                    html .app-navbar .navbar-nav .nav-link.show {
+                        color: #ffffff;
+                        text-decoration: none;
+                    }
+
+            /* PROFILE option (same look as the menu links) */
+            html .app-navbar .profile-link {
+                text-transform: uppercase;
+                font-size: .8rem;
+                font-weight: 600;
+                letter-spacing: .03em;
+                padding: .5rem .75rem;
+                color: #ffffff;
+                text-decoration: none;
+                border-radius: .5rem;
+            }
+
+                html .app-navbar .profile-link:hover {
+                    background-color: rgba(255,255,255,.18);
+                    color: #ffffff;
+                }
+
+            html .app-navbar .dropdown-menu {
+                background-color: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: .75rem;
+                box-shadow: 0 12px 30px rgba(0,0,0,.25);
+                min-width: 11rem;
+                padding: .4rem;
+            }
+
+            html .app-navbar .dropdown-item {
+                display: flex;
+                align-items: center;
+                gap: .6rem;
+                color: var(--text);
+                font-weight: 500;
+                border-radius: .5rem;
+                padding: .5rem .75rem;
+            }
+
+                html .app-navbar .dropdown-item:hover,
+                html .app-navbar .dropdown-item:focus {
+                    background-color: color-mix(in srgb, var(--a1) 16%, var(--surface));
+                    color: var(--text);
+                }
+
+                html .app-navbar .dropdown-item.active {
+                    background-color: color-mix(in srgb, var(--a1) 24%, var(--surface));
+                    color: var(--text);
+                    font-weight: 700;
+                }
+
+            .theme-sw {
+                width: 18px;
+                height: 18px;
+                border-radius: 50%;
+                border: 2px solid rgba(255,255,255,.8);
+                box-shadow: 0 0 0 1px rgba(0,0,0,.25);
+                flex: none;
+            }
+
+                .theme-sw[data-sw="ocean"] {
+                    background: linear-gradient(135deg, #0c4a6e, #0284c7, #14b8a6);
+                }
+
+                .theme-sw[data-sw="sunset"] {
+                    background: linear-gradient(135deg, #be123c, #ea580c, #f59e0b);
+                }
+
+                .theme-sw[data-sw="forest"] {
+                    background: linear-gradient(135deg, #14532d, #16a34a, #a3e635);
+                }
+
+                .theme-sw[data-sw="berry"] {
+                    background: linear-gradient(135deg, #581c87, #c026d3, #ec4899);
+                }
+    </style>
+</head>
+<body>
+
+    @if (User.Identity?.IsAuthenticated == true && ViewData["HideNav"] == null)
+    {
+        <nav class="navbar navbar-expand app-navbar px-3">
+
+            @* Brand: Admin -> Students list, other users -> Profile *@
+            <a class="navbar-brand fw-semibold me-2" asp-controller="Home" asp-action="Index">ASPProject</a>
+
+            <!-- Main menu: ONE list only, so HOME appears once and the buttons stay on the right -->
+            <ul class="navbar-nav me-auto">
+
+                <li class="nav-item">
+                    <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                </li>
+
+                @* Students link appears only for Admin *@
+                @if (User.IsInRole("Admin"))
+                {
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Student" asp-action="Index">Students</a>
+                    </li>
+                }
+
+                <li class="nav-item"><a class="nav-link" asp-controller="Course" asp-action="Index">Course List</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Teacher" asp-action="Index">Teacher List</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Library" asp-action="Index" asp-route-section="admission">Admission</a></li>
+                <li class="nav-item"><a class="nav-link" href="#">Payment</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Library" asp-action="Index" asp-route-section="facility">Facility</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Library" asp-action="Index" asp-route-section="reward">Memory</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Routine" asp-action="Index">Class Information</a></li>
+
+                <!-- Theme option, right side of Result -->
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" id="themeMenu" role="button"
+                       data-bs-toggle="dropdown" aria-expanded="false">Theme</a>
+                    <ul class="dropdown-menu" aria-labelledby="themeMenu">
+                        <li><button type="button" class="dropdown-item" data-theme-btn="ocean"><span class="theme-sw" data-sw="ocean"></span>Ocean</button></li>
+                        <li><button type="button" class="dropdown-item" data-theme-btn="sunset"><span class="theme-sw" data-sw="sunset"></span>Sunset</button></li>
+                        <li><button type="button" class="dropdown-item" data-theme-btn="forest"><span class="theme-sw" data-sw="forest"></span>Forest</button></li>
+                        <li><button type="button" class="dropdown-item" data-theme-btn="berry"><span class="theme-sw" data-sw="berry"></span>Berry</button></li>
+                    </ul>
+                </li>
+            </ul>
+
+            <!-- Top right corner -->
+            <div class="d-flex align-items-center gap-2">
+                <a class="profile-link" asp-controller="Profile" asp-action="Index">Profile</a>
+
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    <button type="submit" class="btn btn-outline-light">Logout</button>
+                </form>
+            </div>
+        </nav>
+    }
+
+    <main role="main">@RenderBody()</main>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+            // Theme choices inside the Theme menu
+            (function () {
+                var root = document.documentElement;
+                var buttons = document.querySelectorAll('[data-theme-btn]');
+
+                function mark(theme) {
+                    buttons.forEach(function (b) {
+                        var on = b.dataset.themeBtn === theme;
+                        b.classList.toggle('active', on);
+                        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    });
+                }
+
+                mark(root.getAttribute('data-theme'));
+
+                buttons.forEach(function (b) {
+                    b.addEventListener('click', function () {
+                        var theme = b.dataset.themeBtn;
+                        root.setAttribute('data-theme', theme);
+                        try { localStorage.setItem('aspTheme', theme); } catch (e) { }
+                        mark(theme);
+                    });
+                });
+            })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

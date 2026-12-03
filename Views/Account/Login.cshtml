@@ -1,0 +1,274 @@
+﻿@model ASPProject.Models.AuthPageViewModel
+@{
+    ViewData["Title"] = "Login";
+    var isLogin = Model.ActiveTab != "register";
+    var roles = new[] { "Admin", "Teacher", "Student" };
+    ViewData["HideNav"] = true;
+}
+
+
+<style>
+    /* Eye (show / hide) button inside every field */
+    .pw-field {
+        position: relative;
+    }
+
+        .pw-field .pw-input {
+            padding-right: 3.5rem;
+        }
+
+    .pw-toggle {
+        position: absolute;
+        top: 50%;
+        right: .75rem;
+        transform: translateY(-50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: .4rem;
+        border: 0;
+        border-radius: .5rem;
+        background: transparent;
+        color: var(--muted);
+        line-height: 0;
+        cursor: pointer;
+    }
+
+        .pw-toggle:hover,
+        .pw-toggle:focus-visible {
+            color: var(--link);
+            background: color-mix(in srgb, var(--link) 12%, transparent);
+            outline: none;
+        }
+
+        .pw-toggle svg {
+            width: 22px;
+            height: 22px;
+            display: block;
+        }
+
+        .pw-toggle .icon-hide {
+            display: none;
+        }
+
+        .pw-toggle.is-shown .icon-show {
+            display: none;
+        }
+
+        .pw-toggle.is-shown .icon-hide {
+            display: block;
+        }
+
+    /* hide the browser's own eye button (Edge) so only one eye is visible */
+    .pw-input::-ms-reveal,
+    .pw-input::-ms-clear {
+        display: none;
+    }
+
+    /* Name and Email stay real text fields; this class shows dots instead of letters */
+    .pw-input.is-masked {
+        -webkit-text-security: disc;
+        text-security: disc;
+    }
+</style>
+
+
+<div class="auth-split">
+
+    <div class="auth-brand">
+        <h1>ASPProject</h1>
+        <p>Sign in to continue.</p>
+
+        <div class="theme-picker" role="group" aria-label="Choose a theme">
+            <span class="theme-label">Theme</span>
+            <button type="button" class="theme-opt" data-theme-btn="ocean"><span class="theme-sw" data-sw="ocean"></span>Ocean</button>
+            <button type="button" class="theme-opt" data-theme-btn="sunset"><span class="theme-sw" data-sw="sunset"></span>Sunset</button>
+            <button type="button" class="theme-opt" data-theme-btn="forest"><span class="theme-sw" data-sw="forest"></span>Forest</button>
+            <button type="button" class="theme-opt" data-theme-btn="berry"><span class="theme-sw" data-sw="berry"></span>Berry</button>
+        </div>
+    </div>
+
+
+    <div class="auth-wrap">
+
+    <div class="auth-card" id="authRoot" data-active-tab="@(isLogin ? "login" : "register")">
+
+        <!-- Role is chosen from a dropdown -->
+        <label for="roleSelect" class="form-label auth-label">Select role</label>
+        <select id="roleSelect" class="form-select form-select-lg mb-4">
+            @foreach (var r in roles)
+            {
+                <option value="@r" selected="@(r == Model.ActiveRole)">@r</option>
+            }
+        </select>
+
+        <h2 id="authTitle" class="auth-title">@Model.ActiveRole @(isLogin ? "Login" : "Registration")</h2>
+
+        @if (!string.IsNullOrEmpty(Model.Success))
+        {
+            <div class="alert alert-success auth-alert">@Model.Success</div>
+        }
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <div class="alert alert-danger auth-alert">@Model.Error</div>
+        }
+
+        <!-- LOGIN (shown first) -->
+        <form id="loginPanel" asp-controller="Account" asp-action="Login" method="post" hidden="@(isLogin ? null : "hidden")">
+            <input type="hidden" name="Role" class="role-field" value="@Model.ActiveRole" />
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+
+            <div class="mb-3">
+                <div class="pw-field">
+                    <input type="email" name="Email" class="form-control form-control-lg pw-input" data-mask="css" placeholder="Email"
+                           value="@Model.Email" autocomplete="email" required />
+                    <button type="button" class="pw-toggle" data-default-shown="true"></button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="pw-field">
+                    <input type="password" name="Password" class="form-control form-control-lg pw-input" placeholder="Password"
+                           autocomplete="current-password" required />
+                    <button type="button" class="pw-toggle" data-default-shown="false"></button>
+                </div>
+            </div>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="RememberMe" id="rememberMe" value="true" />
+                <input type="hidden" name="RememberMe" value="false" />
+                <label class="form-check-label" for="rememberMe">Remember me</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">Login</button>
+
+            <p class="auth-hint">
+                No account yet?
+                <button type="button" class="auth-link" data-auth-tab="register">Go to Registration</button>
+            </p>
+        </form>
+
+        <!-- REGISTRATION (appears only after clicking "Go to Registration") -->
+        <form id="registerPanel" asp-controller="Account" asp-action="Register" method="post" hidden="@(isLogin ? "hidden" : null)">
+            <input type="hidden" name="Role" class="role-field" value="@Model.ActiveRole" />
+
+            <div class="mb-3">
+                <div class="pw-field">
+                    <input type="text" name="FullName" class="form-control form-control-lg pw-input" data-mask="css" placeholder="Full name"
+                           value="@Model.FullName" autocomplete="name" required />
+                    <button type="button" class="pw-toggle" data-default-shown="true"></button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="pw-field">
+                    <input type="email" name="Email" class="form-control form-control-lg pw-input" data-mask="css" placeholder="Email"
+                           value="@Model.Email" autocomplete="email" required />
+                    <button type="button" class="pw-toggle" data-default-shown="true"></button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="pw-field">
+                    <input type="password" name="Password" class="form-control form-control-lg pw-input" placeholder="Password"
+                           autocomplete="new-password" required />
+                    <button type="button" class="pw-toggle" data-default-shown="false"></button>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <div class="pw-field">
+                    <input type="password" name="ConfirmPassword" class="form-control form-control-lg pw-input" placeholder="Confirm password"
+                           autocomplete="new-password" required />
+                    <button type="button" class="pw-toggle" data-default-shown="false"></button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100">Register</button>
+
+            <p class="auth-hint">
+                Already registered?
+                <button type="button" class="auth-link" data-auth-tab="login">Go to Login</button>
+            </p>
+        </form>
+    </div>
+</div>
+</div>
+
+
+@section Scripts {
+    <script>
+        (function () {
+            var root = document.getElementById('authRoot');
+            var select = document.getElementById('roleSelect');
+            var title = document.getElementById('authTitle');
+            var loginForm = document.getElementById('loginPanel');
+            var registerForm = document.getElementById('registerPanel');
+            var current = root.dataset.activeTab;
+
+            // eye icons (one copy, added to every eye button)
+            var EYE_ICONS =
+                '<svg class="icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+                '<svg class="icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+            document.querySelectorAll('.pw-toggle').forEach(function (t) { t.innerHTML = EYE_ICONS; });
+
+            // ----- eye button: show / hide the text of a field -----
+            // Password fields switch between type="password" and type="text".
+            // Name and Email keep their type and only switch the dots on or off.
+            function setShown(toggle, shown) {
+                var input = toggle.closest('.pw-field').querySelector('.pw-input');
+
+                if (input.dataset.mask === 'css') {
+                    input.classList.toggle('is-masked', !shown);
+                } else {
+                    input.type = shown ? 'text' : 'password';
+                }
+
+                var name = (input.placeholder || 'text').toLowerCase();
+                toggle.classList.toggle('is-shown', shown);
+                toggle.setAttribute('aria-pressed', shown ? 'true' : 'false');
+                toggle.setAttribute('aria-label', (shown ? 'Hide ' : 'Show ') + name);
+            }
+
+            // every field goes back to its starting state:
+            // Name and Email visible, Password and Confirm password hidden
+            function resetAll() {
+                document.querySelectorAll('.pw-toggle').forEach(function (t) {
+                    setShown(t, t.dataset.defaultShown === 'true');
+                });
+            }
+
+            document.querySelectorAll('.pw-toggle').forEach(function (toggle) {
+                toggle.addEventListener('click', function () {
+                    setShown(toggle, !toggle.classList.contains('is-shown'));
+                });
+            });
+
+            function render() {
+                var role = select.value;
+
+                // keep the selected role in both forms
+                document.querySelectorAll('.role-field').forEach(function (f) { f.value = role; });
+
+                title.textContent = role + (current === 'login' ? ' Login' : ' Registration');
+                loginForm.hidden = current !== 'login';
+                registerForm.hidden = current !== 'register';
+            }
+
+            select.addEventListener('change', render);
+
+            // "Go to Registration" / "Go to Login" links switch the form
+            document.querySelectorAll('[data-auth-tab]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    current = el.dataset.authTab;
+                    document.querySelectorAll('.auth-alert').forEach(function (a) { a.hidden = true; });
+                    resetAll();   // fields return to their starting state when you switch forms
+                    render();
+                });
+            });
+
+            resetAll();
+            render();
+        })();
+    </script>
+}

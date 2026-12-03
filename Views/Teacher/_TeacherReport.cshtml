@@ -1,0 +1,56 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@model TeacherInsights
+@{
+    var isAdmin = User.IsInRole("Admin");
+}
+
+<div class="btn-row mb-3">
+    <a class="btn btn-primary btn-sm" asp-action="DownloadReportPdf" asp-route-categoryId="@Model.CategoryId" asp-route-courseId="@Model.CourseId">Download PDF</a>
+    @if (isAdmin)
+    {
+        <a class="btn btn-outline-primary btn-sm" asp-action="DownloadReportWord" asp-route-categoryId="@Model.CategoryId" asp-route-courseId="@Model.CourseId">Download Word</a>
+        <a class="btn btn-outline-primary btn-sm" asp-action="DownloadReportCsv" asp-route-categoryId="@Model.CategoryId" asp-route-courseId="@Model.CourseId">Download CSV</a>
+    }
+</div>
+
+@if (Model.Teachers == 0)
+{
+    <p class="cp-muted mb-0">No teachers yet.</p>
+}
+else
+{
+    <div class="tscroll">
+        <table class="tbl ttable">
+            <thead>
+                <tr><th>Teacher</th><th>Designation</th><th>Experience</th><th>Status</th><th>Courses</th><th>Hours a week</th><th>Rating</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td>@r.Teacher.FullName</td>
+                        <td>@r.Teacher.Designation</td>
+                        <td>@r.Teacher.ExperienceYears yrs</td>
+                        <td><span class="bd @TeacherUi.StatusClass(r.Teacher.Status)">@r.Teacher.Status</span></td>
+                        <td>@r.Courses</td>
+                        <td>@r.Hours</td>
+                        <td>@(r.Reviews == 0 ? "-" : r.AvgRating.ToString("0.0") + " (" + r.Reviews + ")")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th>Total</th>
+                    <th>@Model.Teachers teachers</th>
+                    <th></th>
+                    <th></th>
+                    <th></th>
+                    <th>@Model.TotalHours</th>
+                    <th>@(Model.ReviewCount == 0 ? "-" : Model.AverageRating.ToString("0.0"))</th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <p class="cp-muted mt-3 mb-0">Report for @Model.Title.</p>
+}

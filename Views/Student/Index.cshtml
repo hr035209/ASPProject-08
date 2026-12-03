@@ -1,0 +1,410 @@
+@using ASPProject.Models
+@using Microsoft.AspNetCore.Html
+@model StudentIndexViewModel
+
+@functions {
+    static IHtmlContent Icon(string d, int size = 20) => new HtmlString(
+        "<svg width=\"" + size + "\" height=\"" + size + "\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"" + d + "\"/></svg>");
+}
+
+@{
+    ViewData["Title"] = "Students";
+
+    const string IcPeople = "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75";
+    const string IcStat = "M5 20V10M12 20V4M19 20v-7";
+    const string IcCheck = "M5 13l4 4L19 7";
+    const string IcPause = "M10 6v12M14 6v12";
+    const string IcBook = "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 21a2 2 0 012-2h13";
+    const string IcGrid = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+    const string IcCard = "M2 7h20v12H2zM2 11h20";
+    const string IcDate = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+    const string IcLeave = "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9";
+    const string IcShift = "M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 01-4 4H3";
+    const string IcUser = "M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z";
+    const string IcPin = "M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z";
+    const string IcFilter = "M3 4h18l-7 8v6l-4 2v-8z";
+}
+
+<link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" />
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="student-page">
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <div class="student-grid">
+
+        @* ========== LEFT: statistics ========== *@
+        <aside class="pcard">
+            <div class="ph"><span class="d-inline-flex align-items-center gap-2">@Icon(IcStat, 18) Statistics</span></div>
+            <div class="pb">
+                <div class="stile st-blue">
+                    @Icon(IcPeople, 28)
+                    <div><div class="cp-muted">Total Students</div><div class="num">@Model.TotalStudents</div></div>
+                </div>
+                <div class="stile st-green">
+                    @Icon(IcCheck, 28)
+                    <div><div class="cp-muted">Active Students</div><div class="num">@Model.ActiveStudents</div></div>
+                </div>
+                <div class="stile st-orange">
+                    @Icon(IcPause, 28)
+                    <div><div class="cp-muted">Inactive Students</div><div class="num">@Model.InactiveStudents</div></div>
+                </div>
+                <div class="stile st-purple">
+                    @Icon(IcGrid, 28)
+                    <div><div class="cp-muted">Total Batches</div><div class="num">@Model.BatchCount</div></div>
+                </div>
+                <div class="stile st-teal">
+                    @Icon(IcBook, 28)
+                    <div><div class="cp-muted">Total Courses</div><div class="num">@Model.CourseCount</div></div>
+                </div>
+
+                <h2 class="cp-title mt-3">Quick Info</h2>
+                <ul class="qinfo">
+                    <li><span>This Month Join</span><b>@Model.JoinedThisMonth</b></li>
+                    <li><span>This Month Leave</span><b>@Model.LeftThisMonth</b></li>
+                </ul>
+
+                <a asp-controller="Batch" asp-action="Index" class="btn btn-outline-primary btn-sm w-100 mt-3">Manage batches</a>
+            </div>
+        </aside>
+
+        @* ========== MIDDLE: tabs and the student table ========== *@
+        <section class="pcard">
+            <div class="pb">
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-2">
+                    <h1 class="mb-0">Students</h1>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="fw-semibold">Pagination:</span>
+                        <div class="btn-group" role="group" aria-label="Pagination mode">
+                            <input type="radio" class="btn-check" name="pagingMode" id="modeClient" value="client" autocomplete="off" />
+                            <label class="btn btn-outline-primary" for="modeClient">Client-side</label>
+
+                            <input type="radio" class="btn-check" name="pagingMode" id="modeServer" value="server" autocomplete="off" />
+                            <label class="btn btn-outline-primary" for="modeServer">Server-side</label>
+                        </div>
+
+                        <a class="btn btn-primary" asp-controller="Student" asp-action="Create">Add Student</a>
+                    </div>
+                </div>
+
+                <div id="modeHint" class="text-muted small mb-3"></div>
+
+                <div class="stabs" role="tablist" aria-label="Student groups">
+                    <button type="button" class="stab active" data-tab="present" role="tab">Present<small>Current students</small></button>
+                    <button type="button" class="stab" data-tab="past" role="tab">Past<small>Previous students</small></button>
+                    <button type="button" class="stab" disabled title="Comes in a later step">Batch Shift<small>Soon</small></button>
+                    <button type="button" class="stab" data-tab="leave" role="tab">Leave<small>Left / Resigned</small></button>
+                    <button type="button" class="stab" disabled title="Comes in a later step">Full Paid<small>Soon</small></button>
+                    <button type="button" class="stab" disabled title="Comes in a later step">Paid Remain<small>Soon</small></button>
+                    <button type="button" class="stab" data-tab="all" role="tab">All Students<small>Everyone</small></button>
+                </div>
+
+                <table id="studentsTable" class="table table-hover align-middle w-100">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Student Name</th>
+                            <th>Father's Name</th>
+                            <th>Batch</th>
+                            <th>Join Date</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                            <th>Address</th>
+                            <th>Phone</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+        @* ========== RIGHT: filters ========== *@
+        <aside class="pcard">
+            <div class="ph">
+                <span class="d-inline-flex align-items-center gap-2">@Icon(IcFilter, 18) Categories</span>
+                <button type="button" id="clearFilters" class="btn-clear" hidden>Clear</button>
+            </div>
+            <div class="pb">
+
+                <details class="fitem">
+                    <summary>@Icon(IcGrid)<span>By Category</span></summary>
+                    <div class="fbody">
+                        <select id="fCategory" class="form-select form-select-sm" aria-label="Category">
+                            <option value="">All categories</option>
+                            @foreach (var o in Model.CategoryOptions)
+                            {
+                                <option value="@o.Id">@o.Name</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <details class="fitem">
+                    <summary>@Icon(IcBook)<span>By Course</span></summary>
+                    <div class="fbody">
+                        <select id="fCourse" class="form-select form-select-sm" aria-label="Course">
+                            <option value="">All courses</option>
+                            @foreach (var o in Model.CourseOptions)
+                            {
+                                <option value="@o.Id">@o.Name</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <details class="fitem">
+                    <summary>@Icon(IcPeople)<span>By Batch</span></summary>
+                    <div class="fbody">
+                        <select id="fBatch" class="form-select form-select-sm" aria-label="Batch">
+                            <option value="">All batches</option>
+                            @foreach (var o in Model.BatchOptions)
+                            {
+                                <option value="@o.Id">@o.Name</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <div class="fitem soon" aria-disabled="true">
+                    <div class="fsum">@Icon(IcCard)<span>By Payment Status</span><span class="tag">Soon</span></div>
+                </div>
+
+                <details class="fitem">
+                    <summary>@Icon(IcCheck)<span>By Student Status</span></summary>
+                    <div class="fbody">
+                        <select id="fStatus" class="form-select form-select-sm" aria-label="Student status">
+                            <option value="">Any status</option>
+                            @foreach (var s in StudentOptions.Statuses)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <details class="fitem">
+                    <summary>@Icon(IcDate)<span>By Join Date</span></summary>
+                    <div class="fbody">
+                        <label class="cp-muted" for="fFrom">From</label>
+                        <input id="fFrom" type="date" class="form-control form-control-sm mb-2" />
+                        <label class="cp-muted" for="fTo">To</label>
+                        <input id="fTo" type="date" class="form-control form-control-sm" />
+                    </div>
+                </details>
+
+                <details class="fitem">
+                    <summary>@Icon(IcLeave)<span>By Leave Status</span></summary>
+                    <div class="fbody">
+                        <select id="fLeave" class="form-select form-select-sm" aria-label="Leave status">
+                            <option value="">Any</option>
+                            <option value="yes">On leave (left)</option>
+                            <option value="no">Not on leave</option>
+                        </select>
+                    </div>
+                </details>
+
+                <div class="fitem soon" aria-disabled="true">
+                    <div class="fsum">@Icon(IcShift)<span>By Batch Shift</span><span class="tag">Soon</span></div>
+                </div>
+
+                <details class="fitem">
+                    <summary>@Icon(IcUser)<span>By Gender</span></summary>
+                    <div class="fbody">
+                        <select id="fGender" class="form-select form-select-sm" aria-label="Gender">
+                            <option value="">Any gender</option>
+                            @foreach (var g in StudentOptions.Genders)
+                            {
+                                <option value="@g">@g</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <details class="fitem">
+                    <summary>@Icon(IcPin)<span>By Location</span></summary>
+                    <div class="fbody">
+                        <select id="fLocation" class="form-select form-select-sm" aria-label="Location">
+                            <option value="">All locations</option>
+                            @foreach (var l in Model.Locations)
+                            {
+                                <option value="@l">@l</option>
+                            }
+                        </select>
+                    </div>
+                </details>
+
+                <div class="hint"><strong aria-hidden="true">i</strong><span>Select any option from this panel to filter students.</span></div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+    <script>
+        $(function () {
+            var apiUrl = '@Url.Content("~/api/students")';
+            var studentUrl = '@Url.Content("~/Student")';
+            var table = null;
+            var currentTab = 'present';
+
+            // the right-hand filters, as they are sent to the API
+            var filterControls = {
+                categoryId: '#fCategory', courseId: '#fCourse', batchId: '#fBatch',
+                status: '#fStatus', from: '#fFrom', to: '#fTo',
+                leave: '#fLeave', gender: '#fGender', location: '#fLocation'
+            };
+
+            function currentFilters() {
+                var f = { tab: currentTab };
+                $.each(filterControls, function (key, selector) {
+                    var v = $(selector).val();
+                    if (v) f[key] = v;
+                });
+                return f;
+            }
+
+            function updateFilterMarks() {
+                var any = false;
+                $('.fitem').each(function () {
+                    var on = $(this).find('select, input').filter(function () { return $(this).val(); }).length > 0;
+                    $(this).toggleClass('on', on);
+                    if (on) any = true;
+                });
+                $('#clearFilters').prop('hidden', !any);
+            }
+
+            function statusBadges(row) {
+                var html = '<span class="bd ' + (row.status === 'Active' ? 'bd-ac' : 'bd-dr') + '">' + row.status + '</span>';
+                if (row.stage === 'Past') html += ' <span class="bd bd-in">Past</span>';
+                if (row.stage === 'Leave') html += ' <span class="bd bd-nw">Leave</span>';
+                return html;
+            }
+
+            function actionButtons(row) {
+                return '<div class="act">'
+                    + '<a class="btn btn-sm btn-outline-secondary" href="' + studentUrl + '/Details/' + row.id + '">Details</a>'
+                    + '<a class="btn btn-sm btn-outline-secondary" href="' + studentUrl + '/Edit/' + row.id + '">Edit</a>'
+                    + '<a class="btn btn-sm btn-outline-danger" href="' + studentUrl + '/Delete/' + row.id + '">Delete</a>'
+                    + '</div>';
+            }
+
+            function build(mode) {
+                var server = mode === 'server';
+
+                if (table) {
+                    table.destroy();
+                    $('#studentsTable tbody').empty();
+                }
+
+                $('#modeHint').text(server
+                    ? 'Server-side: every page, search and sort is requested from the database.'
+                    : 'Client-side: all students of the tab are loaded once, then paged, searched and sorted in the browser.');
+
+                table = $('#studentsTable').DataTable({
+                    serverSide: server,
+                    processing: server,
+                    ajax: {
+                        url: apiUrl,
+                        data: function (d) { $.extend(d, currentFilters()); }
+                    },
+                    order: [],
+                    pageLength: 10,
+                    lengthMenu: [5, 10, 25, 50],
+                    columns: [
+                        {
+                            data: null, orderable: false, searchable: false,
+                            render: function (d, type, row, meta) {
+                                return meta.row + meta.settings._iDisplayStart + 1;
+                            }
+                        },
+                        { data: 'fullName', render: $.fn.dataTable.render.text() },
+                        { data: 'fatherName', render: $.fn.dataTable.render.text() },
+                        { data: 'batch', render: $.fn.dataTable.render.text() },
+                        {
+                            data: 'enrolledOn',
+                            render: function (d, type, row) {
+                                return type === 'display'
+                                    ? d + ' <span class="text-muted">(' + row.day + ')</span>'
+                                    : d;
+                            }
+                        },
+                        {
+                            data: 'status',
+                            render: function (d, type, row) { return type === 'display' ? statusBadges(row) : d; }
+                        },
+                        {
+                            data: null, orderable: false, searchable: false, className: 'text-end',
+                            render: function (d, type, row) { return actionButtons(row); }
+                        },
+                        { data: 'address', visible: false, orderable: false },
+                        { data: 'phone', visible: false, orderable: false }
+                    ],
+                    layout: {
+                        topStart: 'pageLength',
+                        topEnd: 'search',
+                        bottomStart: 'info',
+                        bottomEnd: 'paging'
+                    },
+                    language: {
+                        search: '',
+                        searchPlaceholder: 'Search by name, father, batch or address',
+                        lengthMenu: 'Show _MENU_ students',
+                        info: 'Showing _START_ to _END_ of _TOTAL_ students',
+                        infoEmpty: 'Showing 0 students',
+                        infoFiltered: '(filtered from _MAX_ students)',
+                        emptyTable: 'No students found.'
+                    }
+                });
+            }
+
+            // remember the chosen mode
+            var mode = 'client';
+            try { mode = localStorage.getItem('aspStudentsMode') || 'client'; } catch (e) { }
+            if (mode !== 'server') mode = 'client';
+
+            $('#mode' + (mode === 'server' ? 'Server' : 'Client')).prop('checked', true);
+            build(mode);
+
+            $('input[name="pagingMode"]').on('change', function () {
+                try { localStorage.setItem('aspStudentsMode', this.value); } catch (e) { }
+                build(this.value);
+            });
+
+            // tabs
+            $('.stab[data-tab]').on('click', function () {
+                currentTab = $(this).data('tab');
+                $('.stab').removeClass('active');
+                $(this).addClass('active');
+                table.ajax.reload();
+            });
+
+            // filters
+            $.each(filterControls, function (key, selector) {
+                $(selector).on('change', function () {
+                    updateFilterMarks();
+                    table.ajax.reload();
+                });
+            });
+
+            $('#clearFilters').on('click', function () {
+                $.each(filterControls, function (key, selector) { $(selector).val(''); });
+                updateFilterMarks();
+                table.ajax.reload();
+            });
+        });
+    </script>
+}

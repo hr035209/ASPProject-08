@@ -1,0 +1,143 @@
+﻿﻿
+
+@model ASPProject.Models.AppUser
+@{
+    ViewData["Title"] = "Profile";
+    var name = string.IsNullOrWhiteSpace(Model.FullName) ? "?" : Model.FullName.Trim();
+    var initial = name.Substring(0, 1).ToUpper();
+}
+
+<style>
+    .profile-page {
+        max-width: 900px;
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
+    }
+
+    .profile-avatar {
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        font-weight: 700;
+        color: #ffffff;
+        background-image: linear-gradient(135deg, var(--btn-1), var(--btn-2));
+        flex: none;
+    }
+
+    .profile-role {
+        background-image: linear-gradient(90deg, var(--btn-1), var(--btn-2));
+        color: #ffffff;
+        font-size: .85rem;
+        padding: .4rem .75rem;
+        border-radius: 999px;
+    }
+
+    .profile-grid {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        border-top: 1px solid var(--border);
+    }
+
+        .profile-grid > div {
+            padding: .85rem .25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+    .profile-label {
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        font-size: .8rem;
+        letter-spacing: .04em;
+        align-self: center;
+    }
+
+    .profile-value {
+        font-size: 1.05rem;
+        word-break: break-word;
+    }
+
+    .profile-note {
+        font-size: .85rem;
+        color: var(--muted);
+    }
+
+    @@media (max-width: 576px) {
+        .profile-grid {
+            grid-template-columns: 1fr;
+        }
+
+            .profile-grid .profile-label {
+                border-bottom: 0;
+                padding-bottom: 0;
+            }
+    }
+</style>
+
+<div class="container profile-page">
+
+    <h1 class="mb-4">Profile</h1>
+
+    <!-- Account details -->
+    <div class="card mb-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div class="profile-avatar">@initial</div>
+                <div>
+                    <h2 class="h4 mb-2">@Model.FullName</h2>
+                    <span class="badge profile-role">@Model.Role</span>
+                </div>
+            </div>
+
+            <div class="profile-grid">
+                <div class="profile-label">Role</div>
+                <div class="profile-value">@Model.Role</div>
+
+                <div class="profile-label">Name</div>
+                <div class="profile-value">@Model.FullName</div>
+
+                <div class="profile-label">Email</div>
+                <div class="profile-value">@Model.Email</div>
+
+                <div class="profile-label">Password</div>
+                <div class="profile-value">
+                    ••••••••
+                    <div class="profile-note">Stored securely (encrypted), so the real password cannot be shown.</div>
+                </div>
+
+                <div class="profile-label">Registered on</div>
+                <div class="profile-value">
+                    @Model.CreatedAt.ToString("yyyy-MM-dd")
+                    <span class="text-muted">( @Model.CreatedAt.DayOfWeek )</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course and evaluation -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-3">Course name</h2>
+                    <p class="text-muted mb-0">Not added yet.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-3">Daily evaluation</h2>
+                    <p class="text-muted mb-0">Not added yet.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <a class="btn btn-primary" asp-controller="Student" asp-action="Index">Back to Students</a>
+</div>

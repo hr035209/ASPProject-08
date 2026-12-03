@@ -1,0 +1,22 @@
+@model ASPProject.Models.Student
+@{
+    ViewData["Title"] = "Delete student";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:640px">
+    <section class="pcard">
+        <div class="ph"><span>Delete student</span><span class="ph-sub">Admin only</span></div>
+        <div class="pb">
+            <p>Do you really want to delete <strong>@Model.FullName</strong>@(Model.Batch != null ? " (" + Model.Batch.Name + ")" : "")?</p>
+            <p class="cp-muted">This cannot be undone.</p>
+
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="btn-row">
+                <button type="submit" class="btn btn-danger">Delete</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </section>
+</div>

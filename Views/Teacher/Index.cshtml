@@ -1,0 +1,309 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@using Microsoft.AspNetCore.Html
+@model TeacherIndexViewModel
+
+@functions {
+    static IHtmlContent Icon(string d) => new HtmlString(
+        "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"" + d + "\"/></svg>");
+}
+
+@{
+    ViewData["Title"] = "Teacher List";
+
+    var isAdmin = User.IsInRole("Admin");
+    var v = Model.View;
+    var sel = Model.Selected;
+    var scopeName = sel == null ? "All categories" : sel.Name;
+
+    const string IcTeach = "M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6";
+    const string IcOv = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+    const string IcSt = "M5 20V10M12 20V4M19 20v-7";
+    const string IcWl = "M3 12h4l3-8 4 16 3-8h4";
+    const string IcRv = "M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z";
+    const string IcRp = "M7 3h8l4 4v14H7zM14 3v5h5";
+    const string IcSc = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4";
+    const string IcLv = "M12 8v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z";
+    const string IcDc = "M3 7h6l2 2h10v10H3z";
+    const string IcIe = "M12 3v12m0 0l-4-4m4 4l4-4M5 21h14";
+    const string IcNt = "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0";
+    const string IcLg = "M4 6h16M4 12h16M4 18h10";
+    const string IcBn = "M3 12a9 9 0 109-9M3 4v5h5";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    <div class="cl-head">
+        <div class="cl-title">
+            <div class="cl-icon">@Icon(IcTeach)</div>
+            <div>
+                <h1>Teacher List</h1>
+                <div class="cp-muted">Pick a category, then open a course to enter its teacher page.</div>
+            </div>
+        </div>
+        <span class="cl-badge">@(isAdmin ? "Admin view" : "Viewer")</span>
+    </div>
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <div class="stat-row">
+        <div class="stat-card">
+            <span class="dot" style="background:#0369a1">@Icon(IcTeach)</span>
+            <div><div class="num">@Model.TeacherCount</div><div class="cp-muted">Teachers</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#15803d">@Icon(IcOv)</span>
+            <div><div class="num">@Model.ActiveCount</div><div class="cp-muted">Active</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#b45309">@Icon(IcLv)</span>
+            <div><div class="num">@Model.OnLeaveCount</div><div class="cp-muted">On leave</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#6d28d9">@Icon(IcRp)</span>
+            <div>
+                <div class="num">@(sel?.CourseCount ?? Model.Categories.Sum(c => c.CourseCount))</div>
+                <div class="cp-muted">Courses in @scopeName</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="course-grid">
+
+        @* ========== LEFT: categories only ========== *@
+        <aside class="pcard">
+            <div class="ph">Categories</div>
+            <div class="pb">
+                <input id="catSearch" class="form-control mb-3" placeholder="Search category" aria-label="Search category" />
+
+                @foreach (var c in Model.Categories)
+                {
+                    <a asp-action="Index" asp-route-categoryId="@c.Id"
+                       data-cat-name="@c.Name.ToLowerInvariant()"
+                       class="cp-cat @(v == "courses" && sel?.Id == c.Id ? "active" : "")">
+                        <span class="ct" style="background:@c.Color">@c.Code</span>
+                        <span>
+                            <span class="nm">@c.Name</span>
+                            <span class="cp-muted">@c.CourseCount Courses</span>
+                        </span>
+                        <span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                }
+
+                @if (!Model.Categories.Any())
+                {
+                    <p class="cp-muted mb-0">No categories yet.</p>
+                }
+
+                <div class="hint"><strong aria-hidden="true">i</strong><span>Select a category, then open a course to enter its teacher page.</span></div>
+            </div>
+        </aside>
+
+        @* ========== MIDDLE ========== *@
+        <div>
+
+            @* ----- the courses of a category; each one opens its own page ----- *@
+            @if (v == "courses")
+            {
+                @if (sel == null)
+                {
+                    <section class="pcard">
+                        <div class="ph">Courses</div>
+                        <div class="pb"><p class="cp-muted mb-0">There are no categories yet.</p></div>
+                    </section>
+                }
+                else
+                {
+                    <section class="pcard">
+                        <div class="ph">
+                            <span>@sel.Name: Courses</span>
+                            <span class="ph-sub">Click a course to open its page</span>
+                        </div>
+                        <div class="pb">
+
+                            <form method="get" asp-action="Index" class="tb">
+                                <input type="hidden" name="categoryId" value="@sel.Id" />
+                                <input type="search" name="q" value="@Model.Search" class="form-control" placeholder="Search course" aria-label="Search course" />
+                                <select name="level" class="form-select form-select-sm w-auto" aria-label="Level" data-autosubmit>
+                                    <option value="all" selected="@(Model.Level == "all")">All levels</option>
+                                    @foreach (var l in CourseOptions.Levels)
+                                    {
+                                        <option value="@l" selected="@(Model.Level == l)">@l</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                                @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.Level != "all")
+                                {
+                                    <a asp-action="Index" asp-route-categoryId="@sel.Id" class="btn btn-outline-secondary btn-sm">Clear</a>
+                                }
+                            </form>
+
+                            @if (!Model.Courses.Any())
+                            {
+                                <p class="cp-muted mb-0">
+                                    @(string.IsNullOrWhiteSpace(Model.Search) && Model.Level == "all"
+                                        ? "No courses in this category yet."
+                                        : "No course matches your search.")
+                                </p>
+                            }
+
+                            @foreach (var item in Model.Courses)
+                            {
+                                var course = item.Course;
+
+                                <a class="crow" asp-action="OpenCourse" asp-route-id="@course.Id">
+                                    <span class="ct" style="background:@sel.Color">@CourseUi.Code(course.Title)</span>
+                                    <span class="crow-main">
+                                        <span class="cp-row-title">@course.Title</span>
+                                        <span class="badges">
+                                            @if (!string.IsNullOrWhiteSpace(course.Duration))
+                                            {
+                                                <span class="chip">@course.Duration</span>
+                                            }
+                                            <span class="chip">@course.Level</span>
+                                            @if (course.Status != "Active")
+                                            {
+                                                <span class="bd bd-dr">@course.Status</span>
+                                            }
+                                        </span>
+                                    </span>
+
+                                    <span class="stack" aria-hidden="true">
+                                        @foreach (var t in item.Teachers.Take(3))
+                                        {
+                                            <span class="av-xs" style="background:@CourseUi.Color(t.Id)">@TeacherUi.Initials(t.FullName)</span>
+                                        }
+                                        @if (item.Teachers.Count > 3)
+                                        {
+                                            <span class="av-xs" style="background:#4b6073">+@(item.Teachers.Count - 3)</span>
+                                        }
+                                    </span>
+                                    <span class="pill">@item.Teachers.Count @(item.Teachers.Count == 1 ? "teacher" : "teachers")</span>
+                                    <span class="btn btn-primary btn-sm">Open</span>
+                                </a>
+                            }
+                        </div>
+                    </section>
+                }
+            }
+
+            @* ----- Statistics, Workload, Ratings, Report for a scope ----- *@
+            @if (v != "courses" && Model.Insights != null)
+            {
+                var heading = v == "stats" ? "Statistics"
+                            : v == "workload" ? "Workload"
+                            : v == "ratings" ? "Ratings and feedback"
+                            : "Report";
+
+                <section class="pcard">
+                    <div class="ph"><span>@heading</span><span class="ph-sub">@scopeName</span></div>
+                    <div class="pb">
+
+                        <div class="scope">
+                            <span class="cp-muted">Scope:</span>
+                            <a asp-action="Index" asp-route-view="@v" class="sg @(sel == null ? "on" : "")">All categories</a>
+                            @foreach (var c in Model.Categories)
+                            {
+                                <a asp-action="Index" asp-route-view="@v" asp-route-categoryId="@c.Id"
+                                   class="sg @(sel?.Id == c.Id ? "on" : "")">@c.Name</a>
+                            }
+                        </div>
+
+                        @if (v == "stats")
+                        {
+                            <partial name="_TeacherStats" model="Model.Insights" />
+                        }
+                        else if (v == "workload")
+                        {
+                            <partial name="_TeacherWorkload" model="Model.Insights" />
+                        }
+                        else if (v == "ratings")
+                        {
+                            <partial name="_TeacherRatings" model="Model.Insights" />
+                        }
+                        else
+                        {
+                            <partial name="_TeacherReport" model="Model.Insights" />
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        @* ========== RIGHT: tools ========== *@
+        <aside class="pcard">
+            <div class="ph">Overview &amp; Tools</div>
+            <div class="pb">
+                <div class="mh" style="margin-top:0">View</div>
+                <a asp-action="Index" asp-route-categoryId="@sel?.Id" class="menu @(v == "courses" ? "active" : "")">
+                    @Icon(IcTeach)<span>Teacher list</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="Index" asp-route-view="stats" asp-route-categoryId="@(v == "courses" ? null : sel?.Id)" class="menu @(v == "stats" ? "active" : "")">
+                    @Icon(IcSt)<span>Statistics</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="Index" asp-route-view="workload" asp-route-categoryId="@(v == "courses" ? null : sel?.Id)" class="menu @(v == "workload" ? "active" : "")">
+                    @Icon(IcWl)<span>Workload</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="Index" asp-route-view="ratings" asp-route-categoryId="@(v == "courses" ? null : sel?.Id)" class="menu @(v == "ratings" ? "active" : "")">
+                    @Icon(IcRv)<span>Ratings and feedback</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="Index" asp-route-view="report" asp-route-categoryId="@(v == "courses" ? null : sel?.Id)" class="menu @(v == "report" ? "active" : "")">
+                    @Icon(IcRp)<span>Report</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+
+                @if (isAdmin)
+                {
+                    <div class="mh">Manage</div>
+                    <a asp-action="Create" asp-route-categoryId="@sel?.Id" class="menu">
+                        @Icon(IcTeach)<span>Add teacher <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcSc)<span>Schedule and availability <span class="tag">In a course</span></span></span>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcLv)<span>Leave and substitutes <span class="tag">In a course</span></span></span>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcDc)<span>Documents <span class="tag">Soon</span></span></span>
+
+                    <div class="mh">More tools</div>
+                    <a asp-action="ExportCsv" asp-route-categoryId="@sel?.Id" class="menu">
+                        @Icon(IcIe)<span>Export CSV <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcNt)<span>Notices <span class="tag">Soon</span></span></span>
+                    <a asp-controller="Course" asp-action="Index" asp-route-view="log" class="menu">
+                        @Icon(IcLg)<span>Activity log <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <span class="menu disabled" aria-disabled="true">@Icon(IcBn)<span>Recycle bin <span class="tag">Soon</span></span></span>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // search inside the category list
+            var box = document.getElementById('catSearch');
+            if (box) {
+                box.addEventListener('input', function () {
+                    var t = box.value.toLowerCase();
+                    document.querySelectorAll('[data-cat-name]').forEach(function (el) {
+                        el.hidden = el.dataset.catName.indexOf(t) === -1;
+                    });
+                });
+            }
+
+            // selects that apply their filter straight away
+            document.querySelectorAll('[data-autosubmit]').forEach(function (s) {
+                s.addEventListener('change', function () { if (s.form) s.form.submit(); });
+            });
+        })();
+    </script>
+}

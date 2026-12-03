@@ -1,0 +1,89 @@
+﻿@using ASPProject.Models
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model Student
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="FullName" class="form-label"></label>
+        <input asp-for="FullName" class="form-control" maxlength="100" />
+        <span asp-validation-for="FullName" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="FatherName" class="form-label"></label>
+        <input asp-for="FatherName" class="form-control" maxlength="100" />
+        <span asp-validation-for="FatherName" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="Gender" class="form-label"></label>
+        <select asp-for="Gender" asp-items="@(new SelectList(StudentOptions.Genders, Model.Gender))" class="form-select">
+            <option value="">Not set</option>
+        </select>
+        <span asp-validation-for="Gender" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Phone" class="form-label"></label>
+        <input asp-for="Phone" class="form-control" maxlength="30" />
+        <span asp-validation-for="Phone" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="EnrolledOn" class="form-label"></label>
+        <input asp-for="EnrolledOn" class="form-control" />
+        <span asp-validation-for="EnrolledOn" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" maxlength="250" />
+    <span asp-validation-for="Address" class="text-danger"></span>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <label asp-for="BatchId" class="form-label">Batch</label>
+        <select asp-for="BatchId" asp-items="@((SelectList)ViewBag.Batches)" class="form-select">
+            <option value="">No batch yet</option>
+        </select>
+        <span asp-validation-for="BatchId" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" asp-items="@(new SelectList(StudentOptions.Statuses, Model.Status))" class="form-select"></select>
+        <span asp-validation-for="Status" class="text-danger"></span>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="Stage" class="form-label">Group</label>
+        <select asp-for="Stage" asp-items="@(new SelectList(StudentOptions.Stages, Model.Stage))" class="form-select" id="stageSelect"></select>
+        <div class="form-text">Present = current, Past = finished the course, Leave = left in the middle.</div>
+        <span asp-validation-for="Stage" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row" id="leaveFields">
+    <div class="col-md-4 mb-3">
+        <label asp-for="LeftOn" class="form-label"></label>
+        <input asp-for="LeftOn" class="form-control" />
+        <div class="form-text">Left empty, today is used.</div>
+        <span asp-validation-for="LeftOn" class="text-danger"></span>
+    </div>
+    <div class="col-md-8 mb-3">
+        <label asp-for="LeaveReason" class="form-label"></label>
+        <input asp-for="LeaveReason" class="form-control" maxlength="300" />
+        <span asp-validation-for="LeaveReason" class="text-danger"></span>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var stage = document.getElementById('stageSelect');
+        var box = document.getElementById('leaveFields');
+
+        function sync() { box.hidden = stage.value !== 'Leave'; }
+
+        stage.addEventListener('change', sync);
+        sync();
+    })();
+</script>

@@ -1,0 +1,42 @@
+﻿@using ASPProject.Models
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model Batch
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="Name" class="form-label">Batch name</label>
+        <input asp-for="Name" class="form-control" maxlength="100" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="CourseId" class="form-label">Course</label>
+        <select asp-for="CourseId" asp-items="@((List<SelectListItem>)ViewBag.Courses)" class="form-select">
+            <option value="">No course</option>
+        </select>
+        <span asp-validation-for="CourseId" class="text-danger"></span>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3 mb-3">
+        <label asp-for="Shift" class="form-label"></label>
+        <select asp-for="Shift" asp-items="@(new SelectList(StudentOptions.Shifts, Model.Shift))" class="form-select"></select>
+        <span asp-validation-for="Shift" class="text-danger"></span>
+    </div>
+    <div class="col-md-3 mb-3">
+        <label asp-for="StartDate" class="form-label"></label>
+        <input asp-for="StartDate" class="form-control" />
+        <span asp-validation-for="StartDate" class="text-danger"></span>
+    </div>
+    <div class="col-md-3 mb-3">
+        <label asp-for="Capacity" class="form-label"></label>
+        <input asp-for="Capacity" type="number" min="0" max="1000" class="form-control" />
+        <div class="form-text">0 means no limit.</div>
+        <span asp-validation-for="Capacity" class="text-danger"></span>
+    </div>
+    <div class="col-md-3 mb-3">
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" asp-items="@(new SelectList(StudentOptions.BatchStatuses, Model.Status))" class="form-select"></select>
+        <span asp-validation-for="Status" class="text-danger"></span>
+    </div>
+</div>

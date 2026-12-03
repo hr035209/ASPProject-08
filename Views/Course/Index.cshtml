@@ -1,0 +1,1066 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@using Microsoft.AspNetCore.Html
+@model CourseIndexViewModel
+
+@functions {
+    static string Pct(int part, int whole) =>
+        whole == 0 ? "0%" : $"{Math.Round(100.0 * part / whole)}%";
+
+    static IHtmlContent Icon(string d) => new HtmlString(
+        "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"" + d + "\"/></svg>");
+
+    static IHtmlContent Star(bool on) => new HtmlString(
+        "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"" + (on ? "currentColor" : "none") + "\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z\"/></svg>");
+
+    static string StageClass(string stage) =>
+        stage == CourseOptions.Past ? "bd-dr" : stage == CourseOptions.Future ? "bd-fu" : "bd-in";
+
+    static string DateRange(Course c)
+    {
+        if (c.StartDate.HasValue && c.EndDate.HasValue)
+            return c.StartDate.Value.ToString("dd MMM yyyy") + " to " + c.EndDate.Value.ToString("dd MMM yyyy");
+        if (c.StartDate.HasValue) return "Starts " + c.StartDate.Value.ToString("dd MMM yyyy");
+        if (c.EndDate.HasValue) return "Ends " + c.EndDate.Value.ToString("dd MMM yyyy");
+        return "";
+    }
+
+    // Route values that keep the current tab, search, sort and filters while paging or changing the tab
+    Dictionary<string, string> TabRoute(int page, string? tab = null)
+    {
+        var d = new Dictionary<string, string>
+        {
+            ["view"] = "courses",
+            ["categoryId"] = Model.Selected?.Id.ToString() ?? "",
+            ["tab"] = tab ?? Model.Tab,
+            ["q"] = Model.Search ?? "",
+            ["sort"] = Model.Sort,
+            ["duration"] = Model.DurationFilter,
+            ["pageSize"] = Model.PageSize.ToString(),
+            ["page"] = page.ToString()
+        };
+        return d.Where(kv => !string.IsNullOrEmpty(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value);
+    }
+}
+
+@{
+    ViewData["Title"] = "Course List";
+
+    var isAdmin = User.IsInRole("Admin");
+    var isUser = User.Identity?.IsAuthenticated == true;
+    var v = Model.View;
+    var sel = Model.Selected;
+    var cats = Model.Categories;
+    var total = Model.TotalCourses;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var scope = new ScopeBarModel { View = v, Categories = cats, SelectedId = sel?.Id };
+    var scopeName = sel == null ? "All categories" : sel.Name;
+    var longest = Model.Courses.Select(c => CourseUi.Months(c.Duration)).DefaultIfEmpty(0).Max();
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    // the tabs of the middle panel: key, name, small text, only for the Admin
+    var tabs = new List<(string Key, string Label, string Sub, bool AdminOnly)>
+    {
+        ("all", "All Courses", "Everything", false),
+        ("active", "Active", "Open for all", false),
+        ("inactive", "Inactive", "Hidden", true),
+        ("paused", "Paused", "On a break", false),
+        ("draft", "Draft", "Hidden", true),
+        ("present", "Present", "Running now", false),
+        ("past", "Past", "Finished", false),
+        ("future", "Future", "Not started", false)
+    };
+
+    const string IcOv = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z";
+    const string IcSt = "M5 20V10M12 20V4M19 20v-7";
+    const string IcAc = "M12 5v14M5 12h14";
+    const string IcAk = "M3 7h6l2 2h10v10H3z";
+    const string IcDk = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13";
+    const string IcRp = "M7 3h8l4 4v14H7zM14 3v5h5";
+    const string IcSv = "M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.8 6.1 21l1.2-6.5L2.5 9.9 9.1 9z";
+    const string IcLg = "M12 8v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z";
+    const string IcBn = "M3 12a9 9 0 109-9M3 4v5h5";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    <div class="cl-head">
+        <div class="cl-title">
+            <div class="cl-icon">@Icon(IcOv)</div>
+            <div>
+                <h1>Course List</h1>
+                <div class="cp-muted">Browse categories, find a course and download its details.</div>
+            </div>
+        </div>
+        <span class="cl-badge">@(isAdmin ? "Admin view" : "Viewer")</span>
+    </div>
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <div class="stat-row">
+        <div class="stat-card">
+            <span class="dot" style="background:#0369a1">@Icon(IcOv)</span>
+            <div><div class="num">@cats.Count</div><div class="cp-muted">Categories</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#15803d">@Icon(IcSt)</span>
+            <div><div class="num">@total</div><div class="cp-muted">Total courses</div></div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#b45309">@Icon(IcRp)</span>
+            <div>
+                @if (sel != null)
+                {
+                    <div class="num">@sel.CourseCount</div>
+                    <div class="cp-muted">Courses in @sel.Name</div>
+                }
+                else
+                {
+                    <div class="num">@(cats.Count == 0 ? "0" : (total / (double)cats.Count).ToString("0.#"))</div>
+                    <div class="cp-muted">Average per category</div>
+                }
+            </div>
+        </div>
+        <div class="stat-card">
+            <span class="dot" style="background:#6d28d9">@Icon(IcAc)</span>
+            <div>
+                <div class="num">@(isAdmin ? "Admin" : "Viewer")</div>
+                <div class="cp-muted">@(isAdmin ? "Full edit access" : "View and PDF download")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="course-grid">
+
+        @* ========== LEFT: categories only ========== *@
+        <aside class="pcard">
+            <div class="ph">Categories</div>
+            <div class="pb">
+                <input id="catSearch" class="form-control mb-3" placeholder="Search category" aria-label="Search category" />
+
+                @foreach (var c in cats)
+                {
+                    <a asp-action="Index" asp-route-view="courses" asp-route-categoryId="@c.Id"
+                       data-cat-name="@c.Name.ToLowerInvariant()"
+                       class="cp-cat @(v == "courses" && sel?.Id == c.Id ? "active" : "")">
+                        <span class="ct" style="background:@c.Color">@c.Code</span>
+                        <span>
+                            <span class="nm">@c.Name</span>
+                            <span class="cp-muted">@c.CourseCount Courses</span>
+                        </span>
+                        <span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                }
+
+                @if (!cats.Any())
+                {
+                    <p class="cp-muted mb-0">No categories yet.</p>
+                }
+
+                <div class="hint"><strong aria-hidden="true">i</strong><span>Select a category to explore its courses.</span></div>
+            </div>
+        </aside>
+
+        @* ========== MIDDLE: shows the clicked activity ========== *@
+        <div>
+
+            @* ----- Courses of the selected category ----- *@
+            @if (v == "courses" && sel != null)
+            {
+                <section class="pcard">
+                    <div class="ph">
+                        <span>@sel.Name: Courses</span>
+                        <span class="ph-sub">@Model.TotalFiltered @(Model.TotalFiltered == 1 ? "course" : "courses")</span>
+                    </div>
+                    <div class="pb">
+
+                        @* ----- tabs ----- *@
+                        <div class="ctabs" role="navigation" aria-label="Course groups">
+                            @foreach (var t in tabs)
+                            {
+                                if (t.AdminOnly && !isAdmin) { continue; }
+
+                                <a class="ctab @(Model.Tab == t.Key ? "active" : "")"
+                                   asp-action="Index" asp-all-route-data="TabRoute(1, t.Key)"
+                                   aria-current="@(Model.Tab == t.Key ? "page" : null)">
+                                    @t.Label
+                                    <span class="cn">@(Model.TabCounts.TryGetValue(t.Key, out var n) ? n : 0)</span>
+                                    <small>@t.Sub</small>
+                                </a>
+                            }
+                        </div>
+
+                        @if (isAdmin)
+                        {
+                            @* Empty form: the row checkboxes and bulk buttons point to it with form="bulkForm" *@
+                            <form id="bulkForm" asp-action="Bulk" method="post">
+                                <input type="hidden" name="categoryId" value="@sel.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            </form>
+                        }
+
+                        <form id="filterForm" method="get" asp-action="Index">
+                            <input type="hidden" name="view" value="courses" />
+                            <input type="hidden" name="categoryId" value="@sel.Id" />
+                            <input type="hidden" name="tab" value="@Model.Tab" />
+
+                            <div class="tb">
+                                <input type="search" name="q" value="@Model.Search" class="form-control" placeholder="Search course" aria-label="Search course" />
+                                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                                <div class="seg">
+                                    <button type="button" class="on" data-layout="list">List</button>
+                                    <button type="button" data-layout="grid">Grid</button>
+                                </div>
+                            </div>
+
+                            <div class="fl">
+                                <label class="cp-muted" for="f-sort">Sort</label>
+                                <select id="f-sort" name="sort" class="form-select form-select-sm w-auto" data-autosubmit>
+                                    <option value="name" selected="@(Model.Sort == "name")">Name A to Z</option>
+                                    <option value="newest" selected="@(Model.Sort == "newest")">Newest first</option>
+                                    <option value="duration" selected="@(Model.Sort == "duration")">Duration</option>
+                                    <option value="fee" selected="@(Model.Sort == "fee")">Fee</option>
+                                </select>
+
+                                <label class="cp-muted" for="f-dur">Duration</label>
+                                <select id="f-dur" name="duration" class="form-select form-select-sm w-auto" data-autosubmit>
+                                    <option value="any" selected="@(Model.DurationFilter == "any")">Any duration</option>
+                                    <option value="short" selected="@(Model.DurationFilter == "short")">Up to 3 months</option>
+                                    <option value="medium" selected="@(Model.DurationFilter == "medium")">4 to 6 months</option>
+                                    <option value="long" selected="@(Model.DurationFilter == "long")">More than 6 months</option>
+                                </select>
+
+                                <a asp-action="Index" asp-route-view="courses" asp-route-categoryId="@sel.Id" asp-route-tab="@Model.Tab" class="btn btn-outline-secondary btn-sm">Reset</a>
+                            </div>
+                        </form>
+
+                        @if (isAdmin)
+                        {
+                            var others = cats.Where(c => c.Id != sel.Id).ToList();
+                            <div class="bulk">
+                                <label><input class="ck" type="checkbox" id="selAll" aria-label="Select all courses on this page" /> Select all</label>
+                                <span class="cp-muted" id="selCount">0 selected</span>
+                                <span class="grow"></span>
+                                @if (others.Any())
+                                {
+                                    <select name="moveToCategoryId" form="bulkForm" class="form-select form-select-sm w-auto" aria-label="Move selected courses to">
+                                        @foreach (var o in others)
+                                        {
+                                            <option value="@o.Id">@o.Name</option>
+                                        }
+                                    </select>
+                                    <button type="submit" form="bulkForm" name="op" value="move" class="btn btn-outline-primary btn-sm" data-bulk>Move</button>
+                                }
+                                <button type="submit" form="bulkForm" name="op" value="export" class="btn btn-outline-primary btn-sm" data-bulk>Export CSV</button>
+                                <button type="submit" form="bulkForm" name="op" value="delete" class="btn btn-outline-danger btn-sm" data-bulk
+                                        data-confirm="Move the selected courses to the Recycle bin?">
+                                    Delete selected
+                                </button>
+                            </div>
+                        }
+
+                        <p class="cp-muted">
+                            Every course has PDF.
+                            @(isAdmin ? "Word, Edit, Delete, move and duplicate are for Admin only." : "Edit, Word and Delete are for Admin only.")
+                        </p>
+
+                        @if (!Model.Courses.Any())
+                        {
+                            <p class="cp-muted mb-0">
+                                @(string.IsNullOrWhiteSpace(Model.Search) && Model.Tab == "all" && Model.DurationFilter == "any"
+                                    ? "No courses in this category yet."
+                                    : "No course matches this tab, your search or filters.")
+                            </p>
+                        }
+                        else
+                        {
+                            <div id="courseList" class="cp-list">
+                                @foreach (var c in Model.Courses)
+                                {
+                                    var saved = Model.SavedIds.Contains(c.Id);
+                                    var isNew = (DateTime.UtcNow - c.CreatedAt).TotalDays <= CourseOptions.NewDays;
+                                    var stage = CourseOptions.Stage(c.StartDate, c.EndDate, today);
+                                    var range = DateRange(c);
+
+                                    <div class="cp-row">
+                                        @if (isAdmin)
+                                        {
+                                            <input class="ck row-ck" type="checkbox" name="ids" value="@c.Id" form="bulkForm" aria-label="Select @c.Title" />
+                                        }
+
+                                        <div class="ct" style="background:@sel.Color">@CourseUi.Code(c.Title)</div>
+
+                                        <a class="cp-row-link" asp-action="Details" asp-route-id="@c.Id">
+                                            <span class="cp-row-title">@c.Title</span>
+                                            <span class="badges">
+                                                @if (isNew)
+                                                {
+                                                    <span class="bd bd-nw">New</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(c.Duration))
+                                                {
+                                                    <span class="chip">@c.Duration</span>
+                                                }
+                                                <span class="bd @CourseOptions.StatusClass(c.Status)">@CourseOptions.StatusText(c.Status, isAdmin)</span>
+                                                <span class="bd @StageClass(stage)">@stage</span>
+                                                <span class="chip">@c.Level</span>
+                                                @if (range.Length > 0)
+                                                {
+                                                    <span class="chip">@range</span>
+                                                }
+                                            </span>
+                                        </a>
+
+                                        @if (isUser)
+                                        {
+                                            <form asp-action="ToggleSave" method="post" class="m-0">
+                                                <input type="hidden" name="id" value="@c.Id" />
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <button type="submit" class="ico @(saved ? "on" : "")" aria-pressed="@(saved ? "true" : "false")"
+                                                        aria-label="@(saved ? "Remove from saved courses" : "Save course")">
+                                                    @Star(saved)
+                                                </button>
+                                            </form>
+                                        }
+
+                                        <div class="cp-actions">
+                                            @if (isAdmin)
+                                            {
+                                                <a class="btn btn-outline-primary btn-sm" asp-action="EditCourse" asp-route-id="@c.Id">Edit</a>
+                                            }
+                                            <a class="btn btn-outline-primary btn-sm" asp-action="DownloadCoursePdf" asp-route-id="@c.Id">PDF</a>
+                                            @if (isAdmin)
+                                            {
+                                                <a class="btn btn-outline-primary btn-sm" asp-action="DownloadCourseWord" asp-route-id="@c.Id">Word</a>
+                                                <form asp-action="DeleteCourse" asp-route-id="@c.Id" method="post"
+                                                      onsubmit="return confirm('Move this course to the Recycle bin?');">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                                </form>
+                                            }
+                                        </div>
+
+                                        @if (isAdmin)
+                                        {
+                                            var moveTargets = cats.Where(o => o.Id != c.CategoryId).ToList();
+                                            <details class="more">
+                                                <summary class="ico" aria-label="More actions for @c.Title">&hellip;</summary>
+                                                <div class="more-menu">
+                                                    <form asp-action="DuplicateCourse" asp-route-id="@c.Id" method="post">
+                                                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Duplicate course</button>
+                                                    </form>
+                                                    @if (moveTargets.Any())
+                                                    {
+                                                        <form asp-action="MoveCourse" method="post">
+                                                            <input type="hidden" name="id" value="@c.Id" />
+                                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                            <label class="cp-muted" for="mv-@c.Id">Move to category</label>
+                                                            <select id="mv-@c.Id" name="categoryId" class="form-select form-select-sm mb-1">
+                                                                @foreach (var o in moveTargets)
+                                                                {
+                                                                    <option value="@o.Id">@o.Name</option>
+                                                                }
+                                                            </select>
+                                                            <button type="submit" class="btn btn-outline-primary btn-sm w-100">Move</button>
+                                                        </form>
+                                                    }
+                                                </div>
+                                            </details>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            @* ----- paging ----- *@
+                            var first = (Model.Page - 1) * Model.PageSize + 1;
+                            var last = first + Model.Courses.Count - 1;
+                            <div class="pager">
+                                <span class="cp-muted">Showing @first to @last of @Model.TotalFiltered courses</span>
+                                <span class="grow"></span>
+                                <label class="cp-muted" for="pageSize">Rows</label>
+                                <select id="pageSize" name="pageSize" form="filterForm" class="form-select form-select-sm w-auto" data-autosubmit>
+                                    @foreach (var size in new[] { 10, 25, 50 })
+                                    {
+                                        <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                                    }
+                                </select>
+
+                                @if (Model.TotalPages > 1)
+                                {
+                                    @if (Model.Page > 1)
+                                    {
+                                        <a class="ico pg" aria-label="Previous page" asp-action="Index" asp-all-route-data="TabRoute(Model.Page - 1)">&lsaquo;</a>
+                                    }
+                                    @for (var p = Math.Max(1, Model.Page - 2); p <= Math.Min(Model.TotalPages, Model.Page + 2); p++)
+                                    {
+                                        <a class="ico pg @(p == Model.Page ? "cur" : "")" asp-action="Index" asp-all-route-data="TabRoute(p)"
+                                           aria-current="@(p == Model.Page ? "page" : null)">@p</a>
+                                    }
+                                    @if (Model.Page < Model.TotalPages)
+                                    {
+                                        <a class="ico pg" aria-label="Next page" asp-action="Index" asp-all-route-data="TabRoute(Model.Page + 1)">&rsaquo;</a>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Overview ----- *@
+            @if (v == "overview")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Overview</span><span class="ph-sub">@scopeName</span></div>
+                    <div class="pb">
+                        <partial name="_ScopeBar" model="scope" />
+
+                        @if (sel == null)
+                        {
+                            <div class="kv">
+                                <div><div class="cp-muted">Categories</div><div class="num">@cats.Count</div></div>
+                                <div><div class="cp-muted">Total courses</div><div class="num">@total</div></div>
+                                <div><div class="cp-muted">Largest category</div><div class="num">@(cats.OrderByDescending(c => c.CourseCount).FirstOrDefault()?.Name ?? "-")</div></div>
+                            </div>
+
+                            <h2 class="cp-title">Categories at a glance</h2>
+                            @foreach (var c in cats)
+                            {
+                                <a class="cp-row cp-row-a" asp-action="Index" asp-route-view="courses" asp-route-categoryId="@c.Id">
+                                    <span class="ct" style="background:@c.Color">@c.Code</span>
+                                    <span class="cp-row-title">@c.Name</span>
+                                    <span class="chip ms-auto">@c.CourseCount courses</span>
+                                </a>
+                            }
+                            @if (!cats.Any())
+                            {
+                                <p class="cp-muted mb-0">No categories yet.</p>
+                            }
+                        }
+                        else
+                        {
+                            <div class="kv">
+                                <div><div class="cp-muted">Courses</div><div class="num">@sel.CourseCount</div></div>
+                                <div><div class="cp-muted">Share of all courses</div><div class="num">@Pct(sel.CourseCount, total)</div></div>
+                                <div><div class="cp-muted">Longest course</div><div class="num">@(longest == 0 ? "-" : longest + " Month")</div></div>
+                            </div>
+
+                            <h2 class="cp-title">Courses in @sel.Name</h2>
+                            @foreach (var c in Model.Courses)
+                            {
+                                <a class="cp-row cp-row-a" asp-action="Details" asp-route-id="@c.Id">
+                                    <span class="ct" style="background:@sel.Color">@CourseUi.Code(c.Title)</span>
+                                    <span class="cp-row-title">@c.Title</span>
+                                    <span class="chip ms-auto">@(string.IsNullOrWhiteSpace(c.Duration) ? "-" : c.Duration)</span>
+                                </a>
+                            }
+                            @if (!Model.Courses.Any())
+                            {
+                                <p class="cp-muted mb-0">No courses in this category yet.</p>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Statistics (text + graph + chart) ----- *@
+            @if (v == "stats")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Statistics</span><span class="ph-sub">@scopeName</span></div>
+                    <div class="pb">
+                        <partial name="_ScopeBar" model="scope" />
+
+                        @if (sel == null)
+                        {
+                            var avg = cats.Count == 0 ? 0 : total / (double)cats.Count;
+                            <div class="kv">
+                                <div><div class="cp-muted">Total courses</div><div class="num">@total</div></div>
+                                <div><div class="cp-muted">Categories</div><div class="num">@cats.Count</div></div>
+                                <div><div class="cp-muted">Average per category</div><div class="num">@avg.ToString("0.#")</div></div>
+                            </div>
+
+                            @if (total == 0)
+                            {
+                                <p class="cp-muted mb-0">No courses yet, so there is nothing to chart.</p>
+                            }
+                            else
+                            {
+                                var bars = CourseUi.Bars(
+                                    cats.Select(c => (c.Name, (double)c.CourseCount, c.Color)).ToList(),
+                                    "Bar graph of courses per category");
+                                var donut = CourseUi.Donut(
+                                    cats.Where(c => c.CourseCount > 0).Select(c => ((double)c.CourseCount, c.Color)).ToList(),
+                                    total.ToString(), "courses", "Donut chart of the share of courses per category");
+
+                                <div class="two">
+                                    <div class="box">
+                                        <h2 class="cp-title">Courses per category (graph)</h2>
+                                        @Html.Raw(bars)
+                                    </div>
+                                    <div class="box">
+                                        <h2 class="cp-title">Share of courses (chart)</h2>
+                                        <div class="donut-wrap">
+                                            @Html.Raw(donut)
+                                            <div>
+                                                @foreach (var c in cats)
+                                                {
+                                                    <div class="leg"><i style="background:@c.Color"></i>@c.Name: @c.CourseCount (@Pct(c.CourseCount, total))</div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="kv">
+                                <div><div class="cp-muted">Courses</div><div class="num">@sel.CourseCount</div></div>
+                                <div><div class="cp-muted">Share of all courses</div><div class="num">@Pct(sel.CourseCount, total)</div></div>
+                                <div><div class="cp-muted">Longest course</div><div class="num">@(longest == 0 ? "-" : longest + " Month")</div></div>
+                            </div>
+
+                            @if (!Model.Courses.Any())
+                            {
+                                <p class="cp-muted mb-0">No courses in this category yet, so there is nothing to chart.</p>
+                            }
+                            else
+                            {
+                                var bars = CourseUi.Bars(
+                                    Model.Courses.Select(c => (c.Title, (double)CourseUi.Months(c.Duration), sel.Color)).ToList(),
+                                    "Bar graph of course duration in months");
+                                var donut = CourseUi.Donut(
+                                    new List<(double, string)> { (sel.CourseCount, sel.Color), (total - sel.CourseCount, "#b8c8d6") },
+                                    sel.CourseCount.ToString(), "courses", "Donut chart of this category's share of all courses");
+
+                                <div class="two">
+                                    <div class="box">
+                                        <h2 class="cp-title">Course duration in months (graph)</h2>
+                                        @Html.Raw(bars)
+                                    </div>
+                                    <div class="box">
+                                        <h2 class="cp-title">Share of all courses (chart)</h2>
+                                        <div class="donut-wrap">
+                                            @Html.Raw(donut)
+                                            <div>
+                                                <div class="leg"><i style="background:@sel.Color"></i>@sel.Name: @sel.CourseCount (@Pct(sel.CourseCount, total))</div>
+                                                <div class="leg"><i style="background:#b8c8d6"></i>Other categories: @(total - sel.CourseCount) (@Pct(total - sel.CourseCount, total))</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Report ----- *@
+            @if (v == "report")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Report</span><span class="ph-sub">@scopeName</span></div>
+                    <div class="pb">
+                        <partial name="_ScopeBar" model="scope" />
+
+                        <div class="btn-row">
+                            <a class="btn btn-primary btn-sm" asp-action="DownloadReportPdf" asp-route-categoryId="@sel?.Id">Download PDF</a>
+                            @if (isAdmin)
+                            {
+                                <a class="btn btn-outline-primary btn-sm" asp-action="DownloadReportWord" asp-route-categoryId="@sel?.Id">Download Word</a>
+                            }
+                        </div>
+
+                        @if (sel == null)
+                        {
+                            <table class="tbl">
+                                <thead><tr><th>Category</th><th>Courses</th><th>Share</th></tr></thead>
+                                <tbody>
+                                    @foreach (var c in cats)
+                                    {
+                                        <tr><td>@c.Name</td><td>@c.CourseCount</td><td>@Pct(c.CourseCount, total)</td></tr>
+                                    }
+                                </tbody>
+                                <tfoot><tr><th>Total</th><th>@total</th><th></th></tr></tfoot>
+                            </table>
+                            <p class="cp-muted mb-0">All categories and their courses.</p>
+                        }
+                        else
+                        {
+                            <table class="tbl">
+                                <thead><tr><th>Course</th><th>Duration</th><th>Fee</th></tr></thead>
+                                <tbody>
+                                    @foreach (var c in Model.Courses)
+                                    {
+                                        <tr>
+                                            <td><a asp-action="Details" asp-route-id="@c.Id">@c.Title</a></td>
+                                            <td>@(string.IsNullOrWhiteSpace(c.Duration) ? "-" : c.Duration)</td>
+                                            <td>@(c.Fee.HasValue ? c.Fee.Value.ToString("N2") : "-")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot><tr><th>Total</th><th>@Model.Courses.Count courses</th><th></th></tr></tfoot>
+                            </table>
+                            <p class="cp-muted mb-0">Report for @sel.Name only.</p>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Saved courses ----- *@
+            @if (v == "saved")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Saved courses</span><span class="ph-sub">Only you can see this list</span></div>
+                    <div class="pb">
+                        @if (!Model.SavedCourses.Any())
+                        {
+                            <p class="cp-muted mb-0">You have not saved any course yet. Use the star on a course to save it.</p>
+                        }
+                        @foreach (var c in Model.SavedCourses)
+                        {
+                            var cat = cats.FirstOrDefault(x => x.Id == c.CategoryId);
+                            <div class="cp-row">
+                                <div class="ct" style="background:@(cat?.Color ?? "#0369a1")">@CourseUi.Code(c.Title)</div>
+                                <a class="cp-row-link" asp-action="Details" asp-route-id="@c.Id">
+                                    <span class="cp-row-title">@c.Title</span>
+                                    <span class="badges">
+                                        <span class="chip">@c.Category?.Name</span>
+                                        @if (!string.IsNullOrWhiteSpace(c.Duration))
+                                        {
+                                            <span class="chip">@c.Duration</span>
+                                        }
+                                    </span>
+                                </a>
+                                <form asp-action="ToggleSave" method="post" class="m-0">
+                                    <input type="hidden" name="id" value="@c.Id" />
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button type="submit" class="ico on" aria-pressed="true" aria-label="Remove from saved courses">@Star(true)</button>
+                                </form>
+                                <div class="cp-actions">
+                                    <a class="btn btn-outline-primary btn-sm" asp-action="Details" asp-route-id="@c.Id">Open</a>
+                                    <a class="btn btn-outline-primary btn-sm" asp-action="DownloadCoursePdf" asp-route-id="@c.Id">PDF</a>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Activity log (Admin) ----- *@
+            @if (v == "log")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Activity log</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        <form method="get" asp-action="Index" class="fl">
+                            <input type="hidden" name="view" value="log" />
+                            <label class="cp-muted" for="lg-action">Action</label>
+                            <select id="lg-action" name="logAction" class="form-select form-select-sm w-auto" data-autosubmit>
+                                <option value="all" selected="@(Model.LogAction == "all")">All actions</option>
+                                <option value="added" selected="@(Model.LogAction == "added")">Added</option>
+                                <option value="edited" selected="@(Model.LogAction == "edited")">Edited</option>
+                                <option value="moved" selected="@(Model.LogAction == "moved")">Moved</option>
+                                <option value="deleted" selected="@(Model.LogAction == "deleted")">Deleted</option>
+                                <option value="restored" selected="@(Model.LogAction == "restored")">Restored</option>
+                            </select>
+                            <label class="cp-muted" for="lg-days">Period</label>
+                            <select id="lg-days" name="logDays" class="form-select form-select-sm w-auto" data-autosubmit>
+                                <option value="7" selected="@(Model.LogDays == 7)">Last 7 days</option>
+                                <option value="30" selected="@(Model.LogDays == 30)">Last 30 days</option>
+                                <option value="0" selected="@(Model.LogDays == 0)">All time</option>
+                            </select>
+                            <span class="grow"></span>
+                            <a class="btn btn-outline-primary btn-sm" asp-action="ExportLog" asp-route-logAction="@Model.LogAction" asp-route-logDays="@Model.LogDays">Export CSV</a>
+                        </form>
+
+                        @if (!Model.Activities.Any())
+                        {
+                            <p class="cp-muted mb-0">No activity found for this filter.</p>
+                        }
+                        else
+                        {
+                            <table class="tbl">
+                                <thead><tr><th>When</th><th>User</th><th>Action</th><th>Item</th></tr></thead>
+                                <tbody>
+                                    @foreach (var a in Model.Activities)
+                                    {
+                                        <tr>
+                                            <td>@a.At.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                            <td>@a.UserName</td>
+                                            <td>@a.Action</td>
+                                            <td>@a.Item</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <p class="cp-muted mb-0">Every add, edit, move and delete is recorded with who did it and when.</p>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Recycle bin (Admin) ----- *@
+            @if (v == "bin")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Recycle bin</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        <div class="fl">
+                            <p class="cp-muted mb-0">Deleted items stay here for @CourseOptions.BinDays days. Restore them or delete them forever.</p>
+                            <span class="grow"></span>
+                            @if (Model.BinCourses.Any() || Model.BinCategories.Any())
+                            {
+                                <form asp-action="EmptyBin" method="post" class="m-0"
+                                      onsubmit="return confirm('Delete everything in the Recycle bin forever?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Empty recycle bin</button>
+                                </form>
+                            }
+                        </div>
+
+                        @if (!Model.BinCourses.Any() && !Model.BinCategories.Any())
+                        {
+                            <p class="cp-muted mb-0">The Recycle bin is empty.</p>
+                        }
+                        else
+                        {
+                            <table class="tbl">
+                                <thead><tr><th>Item</th><th>Type</th><th>Deleted</th><th>Actions</th></tr></thead>
+                                <tbody>
+                                    @foreach (var c in Model.BinCategories)
+                                    {
+                                        var daysLeft = CourseOptions.BinDays - (int)(DateTime.UtcNow - (c.DeletedAt ?? DateTime.UtcNow)).TotalDays;
+                                        <tr>
+                                            <td>@c.Name</td>
+                                            <td>Category</td>
+                                            <td>@(c.DeletedAt?.ToLocalTime().ToString("dd MMM yyyy")) <span class="cp-muted">(@daysLeft days left)</span></td>
+                                            <td>
+                                                <div class="cp-actions">
+                                                    <form asp-action="RestoreCategory" asp-route-id="@c.Id" method="post">
+                                                        <button type="submit" class="btn btn-outline-primary btn-sm">Restore</button>
+                                                    </form>
+                                                    <form asp-action="DeleteCategoryForever" asp-route-id="@c.Id" method="post"
+                                                          onsubmit="return confirm('Delete this category forever?');">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete forever</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var c in Model.BinCourses)
+                                    {
+                                        var daysLeft = CourseOptions.BinDays - (int)(DateTime.UtcNow - (c.DeletedAt ?? DateTime.UtcNow)).TotalDays;
+                                        <tr>
+                                            <td>@c.Title</td>
+                                            <td>Course (@c.Category?.Name)</td>
+                                            <td>@(c.DeletedAt?.ToLocalTime().ToString("dd MMM yyyy")) <span class="cp-muted">(@daysLeft days left)</span></td>
+                                            <td>
+                                                <div class="cp-actions">
+                                                    <form asp-action="RestoreCourse" asp-route-id="@c.Id" method="post">
+                                                        <button type="submit" class="btn btn-outline-primary btn-sm">Restore</button>
+                                                    </form>
+                                                    <form asp-action="DeleteCourseForever" asp-route-id="@c.Id" method="post"
+                                                          onsubmit="return confirm('Delete this course forever?');">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete forever</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Add course (Admin) ----- *@
+            @if (v == "addcourse")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Add course</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        @if (!cats.Any())
+                        {
+                            <p>Add a category first.</p>
+                            <a asp-action="Index" asp-route-view="addcategory" class="btn btn-primary btn-sm">Add category</a>
+                        }
+                        else
+                        {
+                            <form asp-action="CreateCourse" method="post">
+                                <div class="fg">
+                                    <label class="form-label" for="ac-cat">Category</label>
+                                    <select id="ac-cat" name="CategoryId" class="form-select">
+                                        @foreach (var c in cats)
+                                        {
+                                            <option value="@c.Id" selected="@(sel?.Id == c.Id)">@c.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="fg">
+                                    <label class="form-label" for="ac-title">Title</label>
+                                    <input id="ac-title" name="Title" class="form-control" maxlength="150" required />
+                                </div>
+                                <div class="two fg">
+                                    <div>
+                                        <label class="form-label" for="ac-dur">Duration</label>
+                                        <input id="ac-dur" name="Duration" class="form-control" maxlength="50" placeholder="4 Month" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-fee">Fee</label>
+                                        <input id="ac-fee" name="Fee" type="number" step="0.01" min="0" class="form-control" />
+                                    </div>
+                                </div>
+                                <div class="two fg">
+                                    <div>
+                                        <label class="form-label" for="ac-start">Start date</label>
+                                        <input id="ac-start" name="StartDate" type="date" class="form-control" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-end">End date</label>
+                                        <input id="ac-end" name="EndDate" type="date" class="form-control" />
+                                    </div>
+                                </div>
+                                <p class="cp-muted">The dates decide the Present, Past and Future tabs. A course without dates counts as Present.</p>
+                                <div class="two fg">
+                                    <div>
+                                        <label class="form-label" for="ac-status">Status</label>
+                                        <select id="ac-status" name="Status" class="form-select">
+                                            @foreach (var s in CourseOptions.Statuses)
+                                            {
+                                                <option value="@s">@CourseOptions.StatusHint(s)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="ac-level">Level</label>
+                                        <select id="ac-level" name="Level" class="form-select">
+                                            @foreach (var l in CourseOptions.Levels)
+                                            {
+                                                <option value="@l">@l</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="fg">
+                                    <label class="form-label" for="ac-desc">Description</label>
+                                    <textarea id="ac-desc" name="Description" class="form-control" rows="3" maxlength="2000"></textarea>
+                                </div>
+                                <div class="fg">
+                                    <label class="form-label" for="ac-syl">Syllabus</label>
+                                    <textarea id="ac-syl" name="Syllabus" class="form-control" rows="5" maxlength="4000"></textarea>
+                                </div>
+                                <div class="btn-row">
+                                    <button type="submit" class="btn btn-primary btn-sm">Save course</button>
+                                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                </section>
+            }
+
+            @* ----- Add category (Admin) ----- *@
+            @if (v == "addcategory")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Add category</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        <form asp-action="CreateCategory" method="post">
+                            <div class="fg">
+                                <label class="form-label" for="ak-name">Category name</label>
+                                <input id="ak-name" name="name" class="form-control" maxlength="100" required />
+                            </div>
+                            <p class="cp-muted">Category names must be unique. The new category appears in the left panel.</p>
+                            <div class="btn-row">
+                                <button type="submit" class="btn btn-primary btn-sm">Add category</button>
+                                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+            }
+
+            @* ----- Delete category (Admin) ----- *@
+            @if (v == "deletecategory")
+            {
+                <section class="pcard">
+                    <div class="ph"><span>Delete category</span><span class="ph-sub">Admin only</span></div>
+                    <div class="pb">
+                        @if (!cats.Any())
+                        {
+                            <p class="mb-0">There are no categories to delete.</p>
+                        }
+                        else
+                        {
+                            <form asp-action="DeleteCategory" method="post"
+                                  onsubmit="return confirm('Move this category to the Recycle bin?');">
+                                <div class="two fg">
+                                    <div>
+                                        <label class="form-label" for="delCat">Category to delete</label>
+                                        <select id="delCat" name="id" class="form-select">
+                                            @foreach (var c in cats)
+                                            {
+                                                <option value="@c.Id" selected="@(sel?.Id == c.Id)">@c.Name (@c.CourseCount courses)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="moveTo">Move its courses to</label>
+                                        <select id="moveTo" name="moveToCategoryId" class="form-select">
+                                            <option value="">Choose a category</option>
+                                            @foreach (var c in cats)
+                                            {
+                                                <option value="@c.Id">@c.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="warn">
+                                    If the category has courses, they move to the category you choose.
+                                    The category itself goes to the Recycle bin for @CourseOptions.BinDays days.
+                                </div>
+                                <div class="btn-row">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete category</button>
+                                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        @* ========== RIGHT: tools ========== *@
+        <aside class="pcard">
+            <div class="ph">Overview &amp; Tools</div>
+            <div class="pb">
+                <a asp-action="Index" asp-route-view="overview" class="menu @(v == "overview" ? "active" : "")">
+                    @Icon(IcOv)<span>Overview</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                <a asp-action="Index" asp-route-view="stats" class="menu @(v == "stats" ? "active" : "")">
+                    @Icon(IcSt)<span>Statistics</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+                @if (isAdmin)
+                {
+                    <a asp-action="Index" asp-route-view="addcourse" asp-route-categoryId="@sel?.Id" class="menu @(v == "addcourse" ? "active" : "")">
+                        @Icon(IcAc)<span>Add course <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a asp-action="Index" asp-route-view="addcategory" class="menu @(v == "addcategory" ? "active" : "")">
+                        @Icon(IcAk)<span>Add category <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                    <a asp-action="Index" asp-route-view="deletecategory" asp-route-categoryId="@sel?.Id" class="menu @(v == "deletecategory" ? "active" : "")">
+                        @Icon(IcDk)<span>Delete category <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                    </a>
+                }
+                <a asp-action="Index" asp-route-view="report" class="menu @(v == "report" ? "active" : "")">
+                    @Icon(IcRp)<span>Report</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                </a>
+
+                @if (isUser || isAdmin)
+                {
+                    <div class="mh">More tools</div>
+                    @if (isUser)
+                    {
+                        <a asp-action="Index" asp-route-view="saved" class="menu @(v == "saved" ? "active" : "")">
+                            @Icon(IcSv)<span>Saved courses</span><span class="go" aria-hidden="true">&rsaquo;</span>
+                        </a>
+                    }
+                    @if (isAdmin)
+                    {
+                        <a asp-action="Index" asp-route-view="log" class="menu @(v == "log" ? "active" : "")">
+                            @Icon(IcLg)<span>Activity log <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                        </a>
+                        <a asp-action="Index" asp-route-view="bin" class="menu @(v == "bin" ? "active" : "")">
+                            @Icon(IcBn)<span>Recycle bin <span class="tag">Admin</span></span><span class="go" aria-hidden="true">&rsaquo;</span>
+                        </a>
+                    }
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // search inside the category list
+            var box = document.getElementById('catSearch');
+            if (box) {
+                box.addEventListener('input', function () {
+                    var t = box.value.toLowerCase();
+                    document.querySelectorAll('[data-cat-name]').forEach(function (el) {
+                        el.hidden = el.dataset.catName.indexOf(t) === -1;
+                    });
+                });
+            }
+
+            // List / Grid switch for the course rows
+            var list = document.getElementById('courseList');
+            document.querySelectorAll('[data-layout]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    if (list) list.classList.toggle('grid-view', b.dataset.layout === 'grid');
+                    document.querySelectorAll('[data-layout]').forEach(function (x) {
+                        x.classList.toggle('on', x === b);
+                    });
+                });
+            });
+
+            // selects that apply their filter straight away
+            document.querySelectorAll('[data-autosubmit]').forEach(function (s) {
+                s.addEventListener('change', function () { if (s.form) s.form.submit(); });
+            });
+
+            // bulk selection
+            var all = document.getElementById('selAll');
+            var checks = Array.prototype.slice.call(document.querySelectorAll('.row-ck'));
+            var count = document.getElementById('selCount');
+            var bulkButtons = document.querySelectorAll('[data-bulk]');
+
+            function refresh() {
+                var n = checks.filter(function (c) { return c.checked; }).length;
+                if (count) count.textContent = n + ' selected';
+                bulkButtons.forEach(function (b) { b.disabled = n === 0; });
+                if (all) {
+                    all.checked = n > 0 && n === checks.length;
+                    all.indeterminate = n > 0 && n < checks.length;
+                }
+            }
+            if (all) {
+                all.addEventListener('change', function () {
+                    checks.forEach(function (c) { c.checked = all.checked; });
+                    refresh();
+                });
+            }
+            checks.forEach(function (c) { c.addEventListener('change', refresh); });
+            bulkButtons.forEach(function (b) {
+                b.addEventListener('click', function (e) {
+                    var msg = b.dataset.confirm;
+                    if (msg && !confirm(msg)) e.preventDefault();
+                });
+            });
+            refresh();
+
+            // Delete category: a category cannot move its courses into itself
+            var del = document.getElementById('delCat');
+            var move = document.getElementById('moveTo');
+            function sync() {
+                if (!del || !move) return;
+                Array.prototype.forEach.call(move.options, function (o) {
+                    o.disabled = o.value !== '' && o.value === del.value;
+                });
+                if (move.selectedOptions[0] && move.selectedOptions[0].disabled) move.value = '';
+            }
+            if (del) { del.addEventListener('change', sync); sync(); }
+        })();
+    </script>
+}

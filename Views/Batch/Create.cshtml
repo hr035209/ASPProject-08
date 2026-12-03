@@ -1,0 +1,27 @@
+﻿@model ASPProject.Models.Batch
+@{
+    ViewData["Title"] = "Add batch";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/student.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:860px">
+    <div class="cp-muted mb-3"><a asp-action="Index">Batches</a> / Add batch</div>
+
+    <section class="pcard">
+        <div class="ph"><span>Add batch</span><span class="ph-sub">Admin only</span></div>
+        <div class="pb">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <partial name="_BatchFields" model="Model" />
+
+                <div class="btn-row">
+                    <button type="submit" class="btn btn-primary">Save batch</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,70 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@model TeacherInsights
+
+@if (Model.Teachers == 0)
+{
+    <p class="cp-muted mb-0">No teachers yet.</p>
+}
+else if (Model.ReviewCount == 0)
+{
+    <div class="kv">
+        <div><div class="cp-muted">Teachers</div><div class="num">@Model.Teachers</div></div>
+        <div><div class="cp-muted">Reviews</div><div class="num">0</div></div>
+        <div><div class="cp-muted">Average rating</div><div class="num">-</div></div>
+    </div>
+    <p class="cp-muted mb-0">No student has rated a teacher yet. Students can rate from the teacher information page of a course.</p>
+}
+else
+{
+    var rated = Model.Rows.Where(r => r.Reviews > 0).OrderByDescending(r => r.AvgRating).ThenByDescending(r => r.Reviews).ToList();
+    var best = rated.First();
+
+    var bars = CourseUi.Bars(
+        rated.Select(r => (r.Teacher.FullName.Split(' ')[0], r.AvgRating, CourseUi.Color(r.Teacher.Id))).ToList(),
+        "Bar graph of the average rating of each teacher");
+
+    <div class="kv">
+        <div><div class="cp-muted">Reviews</div><div class="num">@Model.ReviewCount</div></div>
+        <div><div class="cp-muted">Average rating</div><div class="num">@Model.AverageRating.ToString("0.0") / 5</div></div>
+        <div><div class="cp-muted">Best rated</div><div class="num">@best.Teacher.FullName</div></div>
+    </div>
+
+    <div class="two mb-3">
+        <div class="box">
+            <h2 class="cp-title">Reviews by stars</h2>
+            @for (var s = 5; s >= 1; s--)
+            {
+                var share = 100 * Model.Stars[s] / Model.ReviewCount;
+                <div class="rt">
+                    <span style="width:3.5rem">@s star</span>
+                    <div class="bar"><i style="width:@(share)%"></i></div>
+                    <span style="width:2rem;text-align:right">@Model.Stars[s]</span>
+                </div>
+            }
+        </div>
+        <div class="box">
+            <h2 class="cp-title">Average rating (graph)</h2>
+            @Html.Raw(bars)
+        </div>
+    </div>
+
+    <div class="tscroll">
+        <table class="tbl ttable">
+            <thead><tr><th>Teacher</th><th>Reviews</th><th>Average rating</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows.OrderByDescending(r => r.AvgRating).ThenBy(r => r.Teacher.FullName))
+                {
+                    <tr>
+                        <td>
+                            <span class="av-sm" style="background:@CourseUi.Color(r.Teacher.Id)">@TeacherUi.Initials(r.Teacher.FullName)</span>
+                            @r.Teacher.FullName
+                        </td>
+                        <td>@r.Reviews</td>
+                        <td>@(r.Reviews == 0 ? "-" : r.AvgRating.ToString("0.0") + " / 5")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

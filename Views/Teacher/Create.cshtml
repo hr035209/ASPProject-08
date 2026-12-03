@@ -1,0 +1,146 @@
+﻿@using ASPProject.Models
+@model TeacherFormViewModel
+@{
+    ViewData["Title"] = "Add teacher";
+    var cats = Model.Categories;
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:1100px">
+
+    <div class="cp-muted mb-3">
+        <a asp-action="Index" asp-route-categoryId="@Model.CategoryId">Teacher List</a>
+        @if (Model.CourseIds.Any())
+        {
+            <text> / </text><a asp-action="OpenCourse" asp-route-id="@Model.CourseIds.First()">Back to the course</a>
+        }
+        / Add teacher
+    </div>
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+
+    <div class="course-grid" style="grid-template-columns:280px minmax(0,1fr)">
+
+        @* ---------- left: the chosen category stays selected ---------- *@
+        <aside class="pcard">
+            <div class="ph">Categories</div>
+            <div class="pb">
+                @foreach (var c in cats)
+                {
+                    <button type="button" data-pick="@c.Id"
+                            class="cp-cat pick @(c.Id == Model.CategoryId ? "active" : "")">
+                        <span class="ct" style="background:@c.Color">@c.Code</span>
+                        <span>
+                            <span class="nm">@c.Name</span>
+                            <span class="cp-muted">@c.CourseCount Courses</span>
+                        </span>
+                    </button>
+                }
+                <div class="hint"><strong aria-hidden="true">i</strong><span>Your category stays selected while you add teachers.</span></div>
+            </div>
+        </aside>
+
+        @* ---------- form ---------- *@
+        <section class="pcard">
+            <div class="ph"><span>Add teacher</span><span class="ph-sub">Admin only</span></div>
+            <div class="pb">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+                    <div class="step"><span class="n">1</span><b>Category</b></div>
+                    <div class="fg">
+                        <label class="form-label" for="catSel">Category</label>
+                        <select id="catSel" name="categoryId" class="form-select">
+                            @foreach (var c in cats)
+                            {
+                                <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option>
+                            }
+                        </select>
+                        <div class="form-text">Changing the category changes the course list below.</div>
+                    </div>
+
+                    <div class="step"><span class="n">2</span><b>Courses</b><span class="cp-muted">Pick at least one</span></div>
+                    <div class="chk-grid">
+                        @foreach (var c in Model.Courses)
+                        {
+                            <label class="chk @(Model.CourseIds.Contains(c.Id) ? "on" : "")" data-cat="@c.CategoryId" hidden="@(c.CategoryId != Model.CategoryId)">
+                                <input type="checkbox" name="courseIds" value="@c.Id" checked="@Model.CourseIds.Contains(c.Id)" />
+                                <span class="grow">@c.Title</span>
+                                @if (!string.IsNullOrWhiteSpace(c.Duration))
+                                {
+                                    <span class="chip">@c.Duration</span>
+                                }
+                            </label>
+                        }
+                    </div>
+                    <p id="noCourses" class="cp-muted" hidden>This category has no courses yet. Add a course first.</p>
+
+                    <div class="step"><span class="n">3</span><b>Teacher details</b></div>
+                    <partial name="_TeacherFields" model="Model.Teacher" />
+
+                    <div class="btn-row">
+                        <button type="submit" name="saveAction" value="save" class="btn btn-primary btn-sm">Save teacher</button>
+                        <button type="submit" name="saveAction" value="another" class="btn btn-outline-primary btn-sm">Save and add another</button>
+                        @if (Model.CourseIds.Any())
+                        {
+                            <a asp-action="OpenCourse" asp-route-id="@Model.CourseIds.First()" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                        }
+                        else
+                        {
+                            <a asp-action="Index" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                        }
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var select = document.getElementById('catSel');
+            var labels = Array.prototype.slice.call(document.querySelectorAll('.chk[data-cat]'));
+            var picks = document.querySelectorAll('[data-pick]');
+            var none = document.getElementById('noCourses');
+
+            // show only the courses of the chosen category; clear the ticks of the others
+            function showCategory(id, clearHidden) {
+                var any = false;
+                labels.forEach(function (l) {
+                    var show = l.dataset.cat === String(id);
+                    l.hidden = !show;
+                    if (show) any = true;
+                    if (!show && clearHidden) {
+                        var box = l.querySelector('input');
+                        box.checked = false;
+                        l.classList.remove('on');
+                    }
+                });
+                none.hidden = any;
+                picks.forEach(function (p) { p.classList.toggle('active', p.dataset.pick === String(id)); });
+            }
+
+            select.addEventListener('change', function () { showCategory(select.value, true); });
+            picks.forEach(function (p) {
+                p.addEventListener('click', function () {
+                    select.value = p.dataset.pick;
+                    showCategory(select.value, true);
+                });
+            });
+
+            labels.forEach(function (l) {
+                l.querySelector('input').addEventListener('change', function (e) {
+                    l.classList.toggle('on', e.target.checked);
+                });
+            });
+
+            showCategory(select.value, false);
+        })();
+    </script>
+}

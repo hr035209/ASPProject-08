@@ -1,0 +1,161 @@
+﻿@model ASPProject.Models.Course
+@using ASPProject.Models
+@{
+    ViewData["Title"] = Model.Title;
+    var isAdmin = User.IsInRole("Admin");
+    var isUser = User.Identity?.IsAuthenticated == true;
+    var isSaved = ViewBag.IsSaved is bool b && b;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var isNew = (DateTime.UtcNow - Model.CreatedAt).TotalDays <= CourseOptions.NewDays;
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:1000px">
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+    @if (TempData["Error"] is string err)
+    {
+        <div class="alert alert-danger">@err</div>
+    }
+
+    <div class="cp-muted mb-3 no-print">
+        <a asp-action="Index">Course List</a> /
+        <a asp-action="Index" asp-route-view="courses" asp-route-categoryId="@Model.CategoryId">@Model.Category?.Name</a> /
+        @Model.Title
+    </div>
+
+    <div class="detail-grid">
+        <section class="pcard">
+            <div class="ph"><span>@Model.Title</span><span class="ph-sub">@Model.Category?.Name</span></div>
+            <div class="pb">
+                <div class="badges mb-3">
+                    @if (isNew)
+                    {
+                        <span class="bd bd-nw">New</span>
+                    }
+                    <span class="bd @CourseOptions.StatusClass(Model.Status)">@CourseOptions.StatusText(Model.Status, isAdmin)</span>
+                    <span class="chip">@Model.Level</span>
+                </div>
+
+                <div class="kv">
+                    <div><div class="cp-muted">Duration</div><div class="num">@(string.IsNullOrWhiteSpace(Model.Duration) ? "Not set" : Model.Duration)</div></div>
+                    <div><div class="cp-muted">Fee</div><div class="num">@(Model.Fee.HasValue ? Model.Fee.Value.ToString("N2") : "Not set")</div></div>
+                    <div><div class="cp-muted">Category</div><div class="num">@Model.Category?.Name</div></div>
+                </div>
+
+                <div class="kv">
+                    <div><div class="cp-muted">Level</div><div class="num">@Model.Level</div></div>
+                    <div>
+                        <div class="cp-muted">Status</div><div class="num">@CourseOptions.StatusText(Model.Status, isAdmin)</div>
+                    <div>
+                        <div class="cp-muted">Last updated</div>
+                        <div class="num">@((Model.UpdatedAt ?? Model.CreatedAt).ToLocalTime().ToString("dd MMM yyyy"))</div>
+                        @if (!string.IsNullOrWhiteSpace(Model.UpdatedBy))
+                        {
+                            <div class="cp-muted">by @Model.UpdatedBy</div>
+                        }
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <h2 class="cp-title">Description</h2>
+                    <p class="cp-text">@Model.Description</p>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.Syllabus))
+                {
+                    <h2 class="cp-title">Syllabus</h2>
+                    <p class="cp-text">@Model.Syllabus</p>
+                }
+            </div>
+        </section>
+
+        <aside class="pcard no-print">
+            <div class="ph">Downloads</div>
+            <div class="pb">
+                <a class="btn btn-primary w-100 mb-2" asp-action="DownloadCoursePdf" asp-route-id="@Model.Id">Download PDF</a>
+
+                @if (isAdmin)
+                {
+                    <a class="btn btn-outline-primary w-100 mb-2" asp-action="DownloadCourseWord" asp-route-id="@Model.Id">Download Word</a>
+                }
+                else
+                {
+                    <p class="cp-muted">Word download is for Admin only.</p>
+                }
+
+                <div class="cp-actions mb-3">
+                    @if (isUser)
+                    {
+                        <form asp-action="ToggleSave" method="post" class="m-0">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit" class="btn btn-outline-primary btn-sm" aria-pressed="@(isSaved ? "true" : "false")">
+                                @(isSaved ? "Saved" : "Save")
+                            </button>
+                        </form>
+                    }
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.print()">Print</button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="copyLink">Copy link</button>
+                </div>
+
+                @if (isAdmin)
+                {
+                    <hr />
+                    <h2 class="cp-title">Admin actions</h2>
+
+                    <a class="btn btn-outline-primary w-100 mb-2" asp-action="EditCourse" asp-route-id="@Model.Id">Edit course</a>
+
+                    <form asp-action="DuplicateCourse" asp-route-id="@Model.Id" method="post" class="mb-2">
+                        <button type="submit" class="btn btn-outline-primary w-100">Duplicate course</button>
+                    </form>
+
+                    <form asp-action="MoveCourse" method="post" class="mb-2">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <label class="cp-muted" for="mv-cat">Move to category</label>
+                        <select id="mv-cat" name="categoryId" class="form-select mb-1"
+                                asp-items="@((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Categories)"></select>
+                        <button type="submit" class="btn btn-outline-primary w-100">Move</button>
+                    </form>
+
+                    <form asp-action="DeleteCourse" asp-route-id="@Model.Id" method="post"
+                          onsubmit="return confirm('Move this course to the Recycle bin?');" class="m-0">
+                        <button type="submit" class="btn btn-outline-danger w-100">Delete course</button>
+                    </form>
+                }
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var btn = document.getElementById('copyLink');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var done = function () {
+                    btn.textContent = 'Link copied';
+                    setTimeout(function () { btn.textContent = 'Copy link'; }, 2000);
+                };
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(window.location.href).then(done);
+                } else {
+                    var t = document.createElement('input');
+                    t.value = window.location.href;
+                    document.body.appendChild(t);
+                    t.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(t);
+                    done();
+                }
+            });
+        })();
+    </script>
+}

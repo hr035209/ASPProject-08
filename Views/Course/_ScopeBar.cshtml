@@ -1,0 +1,12 @@
+﻿@model ASPProject.Models.ScopeBarModel
+
+<div class="scope">
+    <span class="cp-muted">Scope:</span>
+    <a asp-action="Index" asp-route-view="@Model.View"
+       class="sg @(Model.SelectedId == null ? "on" : "")">All categories</a>
+    @foreach (var c in Model.Categories)
+    {
+        <a asp-action="Index" asp-route-view="@Model.View" asp-route-categoryId="@c.Id"
+           class="sg @(Model.SelectedId == c.Id ? "on" : "")">@c.Name</a>
+    }
+</div>

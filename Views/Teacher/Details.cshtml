@@ -1,0 +1,139 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@model TeacherDetailsViewModel
+@{
+    var t = Model.Teacher;
+    var isAdmin = User.IsInRole("Admin");
+    var isUser = User.Identity?.IsAuthenticated == true;
+    var first = Model.Courses.FirstOrDefault();
+
+    ViewData["Title"] = t.FullName;
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4">
+
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+
+    <div class="cp-muted mb-3 no-print">
+        <a asp-action="Index" asp-route-categoryId="@first?.CategoryId">Teacher List</a>
+        @if (first != null)
+        {
+            <text> / </text><a asp-action="Index" asp-route-categoryId="@first.CategoryId">@first.Category?.Name</a>
+            <text> / </text><a asp-action="OpenCourse" asp-route-id="@first.Id" asp-route-teacherId="@t.Id">@first.Title</a>
+        }
+        / @t.FullName
+    </div>
+
+    <div class="tprofile">
+
+        @* ---------- left: who ---------- *@
+        <aside class="pcard">
+            <div class="ph">Teacher profile</div>
+            <div class="pb text-center">
+                <div class="av-lg" style="background:@CourseUi.Color(t.Id)">@TeacherUi.Initials(t.FullName)</div>
+                <div class="t-name">@t.FullName</div>
+                <div class="cp-muted">@t.Designation</div>
+                <div class="my-2"><span class="bd @TeacherUi.StatusClass(t.Status)">@t.Status</span></div>
+
+                <div class="kv kv2">
+                    <div><div class="cp-muted">Experience</div><div class="num">@t.ExperienceYears yrs</div></div>
+                    <div><div class="cp-muted">Courses</div><div class="num">@Model.Courses.Count</div></div>
+                </div>
+
+                <div class="text-start cp-muted">
+                    @if (isUser)
+                    {
+                        <div>Email: @(string.IsNullOrWhiteSpace(t.Email) ? "Not set" : t.Email)</div>
+                        <div>Phone: @(string.IsNullOrWhiteSpace(t.Phone) ? "Not set" : t.Phone)</div>
+                    }
+                    else
+                    {
+                        <div>Sign in to see the contact details.</div>
+                    }
+                </div>
+            </div>
+        </aside>
+
+        @* ---------- middle: information (read only) ---------- *@
+        <div>
+            <section class="pcard">
+                <div class="ph">About</div>
+                <div class="pb">
+                    <p class="cp-text mb-0">@(string.IsNullOrWhiteSpace(t.Bio) ? "No bio has been added yet." : t.Bio)</p>
+                </div>
+            </section>
+
+            <section class="pcard">
+                <div class="ph">Qualifications</div>
+                <div class="pb">
+                    <p class="cp-text mb-0">@(string.IsNullOrWhiteSpace(t.Qualifications) ? "No qualifications have been added yet." : t.Qualifications)</p>
+                </div>
+            </section>
+
+            <section class="pcard">
+                <div class="ph"><span>Courses taught</span><span class="ph-sub">@Model.Courses.Count courses</span></div>
+                <div class="pb">
+                    @if (!Model.Courses.Any())
+                    {
+                        <p class="cp-muted mb-0">This teacher is not assigned to any course.</p>
+                    }
+                    @foreach (var c in Model.Courses)
+                    {
+                        <a class="cp-row cp-row-a" asp-controller="Course" asp-action="Details" asp-route-id="@c.Id">
+                            <span class="cp-row-title">@c.Title</span>
+                            <span class="chip">@c.Category?.Name</span>
+                            @if (!string.IsNullOrWhiteSpace(c.Duration))
+                            {
+                                <span class="chip ms-auto">@c.Duration</span>
+                            }
+                        </a>
+                    }
+                </div>
+            </section>
+        </div>
+
+        @* ---------- right: downloads and Admin actions ---------- *@
+        <aside class="pcard no-print">
+            <div class="ph">Actions</div>
+            <div class="pb">
+                <a class="btn btn-primary w-100 mb-2" asp-action="DownloadPdf" asp-route-id="@t.Id">Download PDF</a>
+
+                @if (isAdmin)
+                {
+                    <a class="btn btn-outline-primary w-100 mb-2" asp-action="DownloadWord" asp-route-id="@t.Id">Download Word</a>
+                }
+                else
+                {
+                    <p class="cp-muted">Word download is for Admin only.</p>
+                }
+
+                <button type="button" class="btn btn-outline-primary w-100 mb-2" onclick="window.print()">Print</button>
+
+                @if (isAdmin)
+                {
+                    <hr />
+                    <h2 class="cp-title">Admin actions</h2>
+                    <a class="btn btn-outline-primary w-100 mb-2" asp-action="Edit" asp-route-id="@t.Id">Edit teacher</a>
+                    <a class="btn btn-outline-primary w-100 mb-2" asp-action="Assign" asp-route-id="@t.Id">Assign to course</a>
+                    <form asp-action="Delete" asp-route-id="@t.Id" method="post"
+                          onsubmit="return confirm('Delete this teacher?');" class="m-0">
+                        <button type="submit" class="btn btn-outline-danger w-100">Delete teacher</button>
+                    </form>
+                    <p class="cp-muted mt-2 mb-0">
+                        Last updated @((t.UpdatedAt ?? t.CreatedAt).ToLocalTime().ToString("dd MMM yyyy"))@(string.IsNullOrWhiteSpace(t.UpdatedBy) ? "" : " by " + t.UpdatedBy).
+                    </p>
+                }
+                else
+                {
+                    <div class="hint"><strong aria-hidden="true">i</strong><span>This information can only be changed by an Admin.</span></div>
+                }
+            </div>
+        </aside>
+    </div>
+</div>

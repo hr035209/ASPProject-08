@@ -1,0 +1,48 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@model TeacherInsights
+
+@if (Model.Teachers == 0)
+{
+    <p class="cp-muted mb-0">No teachers yet, so there is nothing to chart.</p>
+}
+else
+{
+    var bars = CourseUi.Bars(
+        Model.Rows.Select(r => (r.Teacher.FullName.Split(' ')[0], (double)r.Teacher.ExperienceYears, CourseUi.Color(r.Teacher.Id))).ToList(),
+        "Bar graph of the experience of each teacher in years");
+
+    var groups = Model.Rows
+        .GroupBy(r => r.Teacher.Designation)
+        .Select((g, i) => new { Name = g.Key, Count = g.Count(), Color = CourseUi.Color(i) })
+        .ToList();
+
+    var donut = CourseUi.Donut(
+        groups.Select(g => ((double)g.Count, g.Color)).ToList(),
+        Model.Teachers.ToString(), "teachers", "Donut chart of teachers by designation");
+
+    <div class="kv">
+        <div><div class="cp-muted">Teachers</div><div class="num">@Model.Teachers</div></div>
+        <div><div class="cp-muted">Average experience</div><div class="num">@Model.AverageExperience yrs</div></div>
+        <div><div class="cp-muted">Average rating</div><div class="num">@(Model.ReviewCount == 0 ? "-" : Model.AverageRating.ToString("0.0") + " / 5")</div></div>
+    </div>
+
+    <div class="two">
+        <div class="box">
+            <h2 class="cp-title">Experience in years (graph)</h2>
+            @Html.Raw(bars)
+        </div>
+        <div class="box">
+            <h2 class="cp-title">Teachers by designation (chart)</h2>
+            <div class="donut-wrap">
+                @Html.Raw(donut)
+                <div>
+                    @foreach (var g in groups)
+                    {
+                        <div class="leg"><i style="background:@g.Color"></i>@g.Name: @g.Count</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

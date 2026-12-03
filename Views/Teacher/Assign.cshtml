@@ -1,0 +1,63 @@
+﻿@using ASPProject.Models
+@model AssignViewModel
+@{
+    ViewData["Title"] = "Assign to course";
+}
+
+<link rel="stylesheet" href="~/css/course.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/teacher.css" asp-append-version="true" />
+
+<div class="container py-4" style="max-width:860px">
+    <div class="cp-muted mb-3">
+        <a asp-action="Details" asp-route-id="@Model.Teacher.Id">@Model.Teacher.FullName</a> / Assign to course
+    </div>
+
+    <section class="pcard">
+        <div class="ph"><span>Assign @Model.Teacher.FullName to courses</span><span class="ph-sub">Admin only</span></div>
+        <div class="pb">
+            <form asp-action="Assign" asp-route-id="@Model.Teacher.Id" method="post">
+                <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+                <p class="cp-muted">Tick every course this teacher teaches. At least one is required.</p>
+
+                @foreach (var cat in Model.Categories)
+                {
+                    var inCat = Model.Courses.Where(c => c.CategoryId == cat.Id).ToList();
+                    if (!inCat.Any()) { continue; }
+
+                    <h2 class="cp-title mt-3">
+                        <span class="ct d-inline-flex me-2" style="background:@cat.Color">@cat.Code</span>@cat.Name
+                    </h2>
+                    <div class="chk-grid">
+                        @foreach (var c in inCat)
+                        {
+                            <label class="chk @(Model.Selected.Contains(c.Id) ? "on" : "")">
+                                <input type="checkbox" name="courseIds" value="@c.Id" checked="@Model.Selected.Contains(c.Id)" />
+                                <span class="grow">@c.Title</span>
+                                @if (!string.IsNullOrWhiteSpace(c.Duration))
+                                {
+                                    <span class="chip">@c.Duration</span>
+                                }
+                            </label>
+                        }
+                    </div>
+                }
+
+                <div class="btn-row mt-4">
+                    <button type="submit" class="btn btn-primary btn-sm">Save courses</button>
+                    <a asp-action="Details" asp-route-id="@Model.Teacher.Id" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.chk input').forEach(function (box) {
+            box.addEventListener('change', function () {
+                box.closest('.chk').classList.toggle('on', box.checked);
+            });
+        });
+    </script>
+}

@@ -1,0 +1,63 @@
+﻿@using ASPProject.Models
+@using ASPProject.Services
+@model TeacherInsights
+
+@if (Model.Teachers == 0)
+{
+    <p class="cp-muted mb-0">No teachers yet.</p>
+}
+else
+{
+    var rows = Model.Rows.OrderByDescending(r => r.Hours).ThenBy(r => r.Teacher.FullName).ToList();
+    var busiest = rows.First();
+
+    var bars = CourseUi.Bars(
+        rows.Select(r => (r.Teacher.FullName.Split(' ')[0], r.Hours, CourseUi.Color(r.Teacher.Id))).ToList(),
+        "Bar graph of teaching hours a week for each teacher");
+
+    <div class="kv">
+        <div><div class="cp-muted">Teachers</div><div class="num">@Model.Teachers</div></div>
+        <div><div class="cp-muted">Teaching hours a week</div><div class="num">@Model.TotalHours</div></div>
+        <div><div class="cp-muted">Busiest teacher</div><div class="num">@(busiest.Hours > 0 ? busiest.Teacher.FullName : "-")</div></div>
+    </div>
+
+    <div class="box mb-3">
+        <h2 class="cp-title">Hours a week (graph)</h2>
+        @Html.Raw(bars)
+    </div>
+
+    <div class="tscroll">
+        <table class="tbl ttable">
+            <thead><tr><th>Teacher</th><th>Classes a week</th><th>Hours a week</th><th>Courses</th><th>Load</th></tr></thead>
+            <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td>
+                            <span class="av-sm" style="background:@CourseUi.Color(r.Teacher.Id)">@TeacherUi.Initials(r.Teacher.FullName)</span>
+                            @r.Teacher.FullName
+                        </td>
+                        <td>@r.Classes</td>
+                        <td>@r.Hours</td>
+                        <td>@r.Courses</td>
+                        <td>
+                            @if (r.Overloaded)
+                            {
+                                <span class="bd bd-nw">Overloaded</span>
+                            }
+                            else if (r.Classes == 0)
+                            {
+                                <span class="bd bd-dr">No classes</span>
+                            }
+                            else
+                            {
+                                <span class="bd bd-ac">OK</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="cp-muted mt-3 mb-0">Hours count every course a teacher teaches. More than @ScheduleUi.MaxWeeklyHours hours a week is marked as overloaded.</p>
+}
