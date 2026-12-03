@@ -1,0 +1,366 @@
+﻿
+
+
+/* ---------- a course row (link to the course page) ---------- */
+.crow {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .7rem .85rem;
+    color: var(--text, inherit);
+    text-decoration: none;
+}
+
+a.crow {
+    border: 1px solid var(--border, #dee2e6);
+    border-radius: .8rem;
+    margin-bottom: .6rem;
+    background: var(--surface, #fff);
+}
+
+    a.crow:hover {
+        border-color: var(--a1, #0369a1);
+        background: color-mix(in srgb, var(--a1, #0369a1) 6%, var(--surface, #fff));
+        color: var(--text, inherit);
+    }
+
+    a.crow:focus-visible {
+        outline: 2px solid var(--a1, #0369a1);
+        outline-offset: 2px;
+    }
+
+.crow-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.pill {
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .15rem .65rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--a1, #0369a1) 14%, var(--surface, #fff));
+    color: var(--text, inherit);
+    white-space: nowrap;
+}
+
+/* overlapping teacher initials on a course row */
+.stack {
+    display: flex;
+    padding-left: 8px;
+}
+
+.av-xs {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--surface, #fff);
+    margin-left: -8px;
+}
+
+/* ---------- the teachers list (left panel of a course page) ---------- */
+.tl {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .5rem .65rem;
+    border: 1px solid var(--border, #dee2e6);
+    border-radius: .7rem;
+    margin-bottom: .5rem;
+    color: var(--text, inherit);
+    text-decoration: none;
+    background: var(--surface, #fff);
+}
+
+    .tl:hover {
+        border-color: var(--a1, #0369a1);
+        color: var(--text, inherit);
+    }
+
+    .tl.active {
+        background: color-mix(in srgb, var(--a1, #0369a1) 16%, var(--surface, #fff));
+        border-color: var(--a1, #0369a1);
+    }
+
+    .tl .nm2 {
+        display: block;
+        font-weight: 600;
+        font-size: .9rem;
+        line-height: 1.2;
+    }
+
+/* ---------- teacher table ---------- */
+.tscroll {
+    overflow-x: auto;
+}
+
+.ttable td, .ttable th {
+    white-space: nowrap;
+}
+
+.clickable {
+    cursor: pointer;
+}
+
+    .clickable:hover {
+        background: color-mix(in srgb, var(--a1, #0369a1) 8%, var(--surface, #fff));
+    }
+
+.hl {
+    background: #fef3c7;
+    color: #3f2d06;
+}
+
+.av-sm {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: .7rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-right: .5rem;
+    flex: none;
+}
+
+.av-lg {
+    width: 96px;
+    height: 96px;
+    border-radius: 20px;
+    color: #fff;
+    font-size: 1.9rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1rem;
+}
+
+.t-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+/* ---------- teacher information ---------- */
+.hd2 {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.note {
+    display: flex;
+    gap: .6rem;
+    padding: .65rem .85rem;
+    border-radius: .7rem;
+    background: #fef3c7;
+    color: #78350f;
+    font-size: .875rem;
+    margin: 1rem 0;
+}
+
+.fgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+    margin: 1rem 0;
+}
+
+.fld {
+    background: color-mix(in srgb, var(--a1, #0369a1) 6%, var(--surface, #fff));
+    border-radius: .7rem;
+    padding: .65rem .8rem;
+}
+
+.fv {
+    font-weight: 600;
+    word-break: break-word;
+}
+
+/* ---------- full profile page ---------- */
+.tprofile {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 280px;
+    gap: 1rem;
+    align-items: start;
+}
+
+.kv2 {
+    grid-template-columns: 1fr 1fr;
+    text-align: left;
+    margin-top: 1rem;
+}
+
+/* ---------- Add teacher / Assign ---------- */
+.step {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin: 1.25rem 0 .75rem;
+    font-size: 1rem;
+}
+
+    .step:first-child {
+        margin-top: 0;
+    }
+
+    .step .n {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--a1, #0369a1);
+        color: #fff;
+        font-size: .8rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+    }
+
+.chk-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+}
+
+.chk {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--border, #dee2e6);
+    border-radius: .7rem;
+    cursor: pointer;
+    background: var(--surface, #fff);
+}
+
+    .chk input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--a1, #0369a1);
+        flex: none;
+    }
+
+    .chk.on {
+        background: color-mix(in srgb, var(--a1, #0369a1) 14%, var(--surface, #fff));
+        border-color: var(--a1, #0369a1);
+        font-weight: 600;
+    }
+
+    .chk .grow {
+        flex: 1;
+    }
+
+button.cp-cat {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+}
+
+/* tools that arrive in a later step */
+.menu.disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 1000px) {
+    .tprofile, .chk-grid, .fgrid {
+        grid-template-columns: 1fr;
+    }
+
+    .stack {
+        display: none;
+    }
+}
+
+
+/* ---------- schedule, leave form ---------- */
+.slotform {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .6rem;
+    margin-bottom: .75rem;
+    align-items: end;
+}
+
+.sched {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: .6rem;
+}
+
+.sday {
+    border: 1px solid var(--border, #dee2e6);
+    border-radius: .7rem;
+    padding: .6rem;
+    background: var(--surface, #fff);
+}
+
+.sday-h {
+    font-weight: 700;
+    margin-bottom: .5rem;
+}
+
+.slot {
+    border-radius: .6rem;
+    padding: .5rem .6rem;
+    margin-bottom: .5rem;
+    font-size: .85rem;
+    border-left: 4px solid var(--a1, #0369a1);
+    background: color-mix(in srgb, var(--a1, #0369a1) 12%, var(--surface, #fff));
+}
+
+.slot-time {
+    font-weight: 600;
+}
+
+
+/* ---------- ratings ---------- */
+.rt {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    font-size: .85rem;
+    margin: .4rem 0;
+}
+
+.bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--a1, #0369a1) 14%, var(--surface, #fff));
+}
+
+    .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: var(--a1, #0369a1);
+    }
+
+.review {
+    border: 1px solid var(--border, #dee2e6);
+    border-radius: .7rem;
+    padding: .7rem .85rem;
+    margin-bottom: .6rem;
+}
+
+.reviewform {
+    border: 1px dashed var(--border, #dee2e6);
+    border-radius: .7rem;
+    padding: .85rem;
+    margin: .75rem 0 1rem;
+}
